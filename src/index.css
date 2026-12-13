@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+@theme {
+  --font-heading: "Tajawal", "Cairo", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Cairo", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-label: "Almarai", "Cairo", ui-sans-serif, system-ui, sans-serif;
+
+  --color-aura-canvas: #FAF8F5;
+  --color-aura-stone: #EAE4DC;
+  --color-aura-dew: #F4EFF8;
+  --color-aura-purple: #8B6BB1;
+  --color-aura-purple-dark: #74559A;
+  --color-aura-plum: #2D2338;
+  --color-aura-muted: #6C5F7A;
+}
+
+:root {
+  --aura-canvas: #FAF8F5;
+  --aura-stone: #EAE4DC;
+  --aura-dew: #F4EFF8;
+  --aura-purple: #8B6BB1;
+  --aura-purple-dark: #74559A;
+  --aura-plum: #2D2338;
+  --aura-muted: #6C5F7A;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    direction: rtl;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--aura-canvas);
+    color: var(--aura-plum);
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
+  }
+}
+
+.font-heading {
+  font-family: var(--font-heading);
+}
+
+.font-label {
+  font-family: var(--font-label);
+}
+
+/* Custom subtle scrollbar hiding for horizontal category & filter strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
