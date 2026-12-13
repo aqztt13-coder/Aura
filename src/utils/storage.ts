@@ -1,11 +1,21 @@
-import { DEFAULT_STORE_SETTINGS, SEED_PRODUCTS } from '../data/seedProducts';
 import {
+  DEFAULT_COUPONS,
+  DEFAULT_STORE_SETTINGS,
+  SEED_PRODUCTS,
+  STORE_NOTIFICATIONS,
+} from '../data/seedProducts';
+import {
+  BeautyConcern,
   CartItem,
+  OfferNotification,
   Order,
   OrderStatus,
   Product,
   ProductCategory,
+  ProductReview,
   ProductVariant,
+  PromoCoupon,
+  SkinHairType,
   StoreSettings,
 } from '../types';
 import {
@@ -22,13 +32,18 @@ import {
   sanitizeDigitsOnly,
   sanitizeHexColor,
   sanitizePlainText,
+  sanitizePromoCodeInput,
 } from './security';
+import { BEAUTY_CONCERNS, SKIN_HAIR_TYPES } from './storeLogic';
 
 const STORAGE_KEYS = {
-  products: 'aura_store_products_v2',
+  products: 'aura_store_products_v3',
   cart: 'aura_store_cart_v2',
   wishlist: 'aura_store_wishlist_v2',
   settings: 'aura_store_settings_v2',
+  coupons: 'aura_store_coupons_v1',
+  offers: 'aura_store_offers_v1',
+  reviews: 'aura_store_reviews_v1',
   orders: 'lilas_store_orders_v1',
   adminCredential: 'lilas_store_admin_cred_v2',
   adminLockout: 'lilas_store_admin_lockout_v2',
@@ -38,6 +53,7 @@ const STORAGE_KEYS = {
 const VALID_CATEGORIES = new Set<ProductCategory>([
   'perfumes',
   'skincare',
+  'haircare',
   'makeup',
   'gifts',
 ]);
@@ -46,7 +62,11 @@ const VALID_ORDER_STATUSES = new Set<OrderStatus>([
   'قيد الانتظار',
   'تم التجهيز',
   'تم التوصيل',
+  'ملغي',
 ]);
+
+const VALID_SKIN_HAIR_TYPES = new Set<string>(SKIN_HAIR_TYPES);
+const VALID_CONCERNS = new Set<string>(BEAUTY_CONCERNS);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -83,6 +103,12 @@ function validateProductVariant(raw: unknown): ProductVariant | null {
   return { label, colorHex, priceDelta };
 }
 
+function sanitizeIsoDate(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : undefined;
+}
+
 export function validateProductsSchema(raw: unknown): Product[] | null {
   if (!Array.isArray(raw)) return null;
   const validProducts: Product[] = [];
@@ -105,6 +131,11 @@ export function validateProductsSchema(raw: unknown): Product[] | null {
     const id = sanitizePlainText(item.id, 64);
     const name = sanitizePlainText(item.name, 100);
     if (!id || !name) continue;
+
+    const sku =
+      typeof item.sku === 'string' && sanitizePlainText(item.sku, 32)
+        ? sanitizePlainText(item.sku, 32)
+        : undefined;
 
     const brand =
       typeof item.brand === 'string' && sanitizePlainText(item.brand, 60)
@@ -130,17 +161,35 @@ export function validateProductsSchema(raw: unknown): Product[] | null {
 
     const fragranceNotes = isRecord(item.fragranceNotes)
       ? {
-          top: typeof item.fragranceNotes.top === 'string' ? sanitizePlainText(item.fragranceNotes.top, 120) : '',
-          heart: typeof item.fragranceNotes.heart === 'string' ? sanitizePlainText(item.fragranceNotes.heart, 120) : '',
-          base: typeof item.fragranceNotes.base === 'string' ? sanitizePlainText(item.fragranceNotes.base, 120) : '',
+          top:
+            typeof item.fragranceNotes.top === 'string'
+              ? sanitizePlainText(item.fragranceNotes.top, 120)
+              : '',
+          heart:
+            typeof item.fragranceNotes.heart === 'string'
+              ? sanitizePlainText(item.fragranceNotes.heart, 120)
+              : '',
+          base:
+            typeof item.fragranceNotes.base === 'string'
+              ? sanitizePlainText(item.fragranceNotes.base, 120)
+              : '',
         }
       : undefined;
 
     const keyIngredients = isRecord(item.keyIngredients)
       ? {
-          first: typeof item.keyIngredients.first === 'string' ? sanitizePlainText(item.keyIngredients.first, 120) : '',
-          second: typeof item.keyIngredients.second === 'string' ? sanitizePlainText(item.keyIngredients.second, 120) : '',
-          third: typeof item.keyIngredients.third === 'string' ? sanitizePlainText(item.keyIngredients.third, 120) : '',
+          first:
+            typeof item.keyIngredients.first === 'string'
+              ? sanitizePlainText(item.keyIngredients.first, 120)
+              : '',
+          second:
+            typeof item.keyIngredients.second === 'string'
+              ? sanitizePlainText(item.keyIngredients.second, 120)
+              : '',
+          third:
+            typeof item.keyIngredients.third === 'string'
+              ? sanitizePlainText(item.keyIngredients.third, 120)
+              : '',
         }
       : undefined;
 
@@ -154,14 +203,36 @@ export function validateProductsSchema(raw: unknown): Product[] | null {
         ? sanitizePlainText(item.auraTip, 260)
         : undefined;
 
+    const skinTypes = Array.isArray(item.skinTypes)
+      ? (item.skinTypes.filter(
+          (t): t is SkinHairType => typeof t === 'string' && VALID_SKIN_HAIR_TYPES.has(t)
+        ) as SkinHairType[])
+      : undefined;
+
+    const concerns = Array.isArray(item.concerns)
+      ? (item.concerns.filter(
+          (c): c is BeautyConcern => typeof c === 'string' && VALID_CONCERNS.has(c)
+        ) as BeautyConcern[])
+      : undefined;
+
     const price = Math.max(0, Math.min(50_000_000, Math.round(item.price)));
     const oldPrice =
       typeof item.oldPrice === 'number' && Number.isFinite(item.oldPrice) && item.oldPrice > 0
         ? Math.min(50_000_000, Math.round(item.oldPrice))
         : undefined;
 
+    const rawStock =
+      typeof item.stockQuantity === 'number' && Number.isFinite(item.stockQuantity)
+        ? Math.max(0, Math.min(100_000, Math.round(item.stockQuantity)))
+        : item.inStock === false
+          ? 0
+          : 15;
+
+    const inStock = item.inStock !== false && rawStock > 0;
+
     validProducts.push({
       id,
+      sku,
       name,
       brand,
       category,
@@ -175,14 +246,114 @@ export function validateProductsSchema(raw: unknown): Product[] | null {
       keyIngredients,
       usageMethod,
       auraTip,
+      skinTypes: skinTypes && skinTypes.length > 0 ? skinTypes : undefined,
+      concerns: concerns && concerns.length > 0 ? concerns : undefined,
+      stockQuantity: rawStock,
+      expiryDate: sanitizeIsoDate(item.expiryDate),
       isBestseller: Boolean(item.isBestseller),
-      inStock: item.inStock !== false,
+      inStock,
       isNew: Boolean(item.isNew),
       isGiftSuitable: Boolean(item.isGiftSuitable),
     });
   }
 
   return validProducts.length > 0 ? validProducts : null;
+}
+
+export function validateCouponsSchema(raw: unknown): PromoCoupon[] | null {
+  if (!Array.isArray(raw)) return null;
+  const coupons: PromoCoupon[] = [];
+  for (const item of raw) {
+    if (!isRecord(item) || typeof item.code !== 'string') continue;
+    const code = sanitizePromoCodeInput(item.code);
+    if (code.length < 3) continue;
+    const rate =
+      typeof item.discountRate === 'number' && Number.isFinite(item.discountRate)
+        ? Math.max(0.01, Math.min(0.8, item.discountRate))
+        : 0.1;
+    const minSubtotal =
+      typeof item.minSubtotal === 'number' && Number.isFinite(item.minSubtotal) && item.minSubtotal > 0
+        ? Math.min(50_000_000, Math.round(item.minSubtotal))
+        : undefined;
+    const label =
+      typeof item.label === 'string' && sanitizePlainText(item.label, 80)
+        ? sanitizePlainText(item.label, 80)
+        : `خصم ${Math.round(rate * 100)}%`;
+    coupons.push({
+      code,
+      discountRate: rate,
+      minSubtotal,
+      label,
+      isActive: item.isActive !== false,
+      expiresAt: sanitizeIsoDate(item.expiresAt),
+    });
+  }
+  return coupons.length > 0 ? coupons.slice(0, 50) : null;
+}
+
+export function validateOffersSchema(raw: unknown): OfferNotification[] | null {
+  if (!Array.isArray(raw)) return null;
+  const offers: OfferNotification[] = [];
+  for (const item of raw) {
+    if (!isRecord(item) || typeof item.id !== 'string' || typeof item.title !== 'string') continue;
+    const id = sanitizePlainText(item.id, 64);
+    const title = sanitizePlainText(item.title, 120);
+    if (!id || !title) continue;
+    offers.push({
+      id,
+      title,
+      description:
+        typeof item.description === 'string' ? sanitizePlainText(item.description, 320) : '',
+      code:
+        typeof item.code === 'string' && sanitizePromoCodeInput(item.code)
+          ? sanitizePromoCodeInput(item.code)
+          : undefined,
+      dateLabel:
+        typeof item.dateLabel === 'string' && sanitizePlainText(item.dateLabel, 40)
+          ? sanitizePlainText(item.dateLabel, 40)
+          : 'عرض حالي',
+    });
+  }
+  return offers.length > 0 ? offers.slice(0, 30) : null;
+}
+
+export function validateReviewsSchema(raw: unknown): ProductReview[] {
+  if (!Array.isArray(raw)) return [];
+  const reviews: ProductReview[] = [];
+  for (const item of raw) {
+    if (
+      !isRecord(item) ||
+      typeof item.id !== 'string' ||
+      typeof item.productId !== 'string' ||
+      typeof item.authorName !== 'string' ||
+      typeof item.comment !== 'string' ||
+      typeof item.rating !== 'number'
+    ) {
+      continue;
+    }
+    const id = sanitizePlainText(item.id, 64);
+    const productId = sanitizePlainText(item.productId, 64);
+    const authorName = sanitizePlainText(item.authorName, 60);
+    const comment = sanitizePlainText(item.comment, 500);
+    if (!id || !productId || authorName.length < 2 || comment.length < 3) continue;
+    const rating = Math.max(1, Math.min(5, Math.round(item.rating)));
+    reviews.push({
+      id,
+      productId,
+      authorName,
+      rating,
+      skinOrHairType:
+        typeof item.skinOrHairType === 'string' && sanitizePlainText(item.skinOrHairType, 40)
+          ? sanitizePlainText(item.skinOrHairType, 40)
+          : undefined,
+      comment,
+      createdAt:
+        typeof item.createdAt === 'string'
+          ? sanitizePlainText(item.createdAt, 40)
+          : new Date().toISOString(),
+    });
+  }
+  return reviews.slice(0, 500);
 }
 
 export function validateCartSchema(raw: unknown): CartItem[] {
@@ -294,11 +465,23 @@ export function validateOrdersSchema(raw: unknown): Order[] {
       address: sanitizePlainText(item.address, 200),
       notes: typeof item.notes === 'string' ? sanitizePlainText(item.notes, 200) : undefined,
       items: orderItems,
-      subtotal: typeof item.subtotal === 'number' && Number.isFinite(item.subtotal) ? Math.max(0, Math.round(item.subtotal)) : 0,
-      discount: typeof item.discount === 'number' && Number.isFinite(item.discount) ? Math.max(0, Math.round(item.discount)) : 0,
+      subtotal:
+        typeof item.subtotal === 'number' && Number.isFinite(item.subtotal)
+          ? Math.max(0, Math.round(item.subtotal))
+          : 0,
+      discount:
+        typeof item.discount === 'number' && Number.isFinite(item.discount)
+          ? Math.max(0, Math.round(item.discount))
+          : 0,
       promoCode: typeof item.promoCode === 'string' ? sanitizePlainText(item.promoCode, 24) : undefined,
-      deliveryFee: typeof item.deliveryFee === 'number' && Number.isFinite(item.deliveryFee) ? Math.max(0, Math.round(item.deliveryFee)) : 0,
-      total: typeof item.total === 'number' && Number.isFinite(item.total) ? Math.max(0, Math.round(item.total)) : 0,
+      deliveryFee:
+        typeof item.deliveryFee === 'number' && Number.isFinite(item.deliveryFee)
+          ? Math.max(0, Math.round(item.deliveryFee))
+          : 0,
+      total:
+        typeof item.total === 'number' && Number.isFinite(item.total)
+          ? Math.max(0, Math.round(item.total))
+          : 0,
       status,
     });
   }
@@ -355,6 +538,38 @@ export function saveProducts(products: Product[]): void {
   writeLocalSafe(STORAGE_KEYS.products, products);
 }
 
+export function loadCoupons(): PromoCoupon[] {
+  const parsed = readLocalRaw(STORAGE_KEYS.coupons);
+  const validated = validateCouponsSchema(parsed);
+  if (validated) return validated;
+  writeLocalSafe(STORAGE_KEYS.coupons, DEFAULT_COUPONS);
+  return DEFAULT_COUPONS;
+}
+
+export function saveCoupons(coupons: PromoCoupon[]): void {
+  writeLocalSafe(STORAGE_KEYS.coupons, coupons);
+}
+
+export function loadOffers(): OfferNotification[] {
+  const parsed = readLocalRaw(STORAGE_KEYS.offers);
+  const validated = validateOffersSchema(parsed);
+  if (validated) return validated;
+  writeLocalSafe(STORAGE_KEYS.offers, STORE_NOTIFICATIONS);
+  return STORE_NOTIFICATIONS;
+}
+
+export function saveOffers(offers: OfferNotification[]): void {
+  writeLocalSafe(STORAGE_KEYS.offers, offers);
+}
+
+export function loadReviews(): ProductReview[] {
+  return validateReviewsSchema(readLocalRaw(STORAGE_KEYS.reviews));
+}
+
+export function saveReviews(reviews: ProductReview[]): void {
+  writeLocalSafe(STORAGE_KEYS.reviews, reviews);
+}
+
 export function loadCart(): CartItem[] {
   return validateCartSchema(readLocalRaw(STORAGE_KEYS.cart));
 }
@@ -388,7 +603,6 @@ export function saveOrders(orders: Order[]): void {
 }
 
 export function loadAdminCredential(): StoredAdminCredential | null {
-  // Clean up any legacy v1 unsalted PIN hash key if present
   try {
     if (window.localStorage.getItem('lilas_store_admin_pin_hash_v1')) {
       window.localStorage.removeItem('lilas_store_admin_pin_hash_v1');

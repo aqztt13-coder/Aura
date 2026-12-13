@@ -1,25 +1,35 @@
 import React, { useState } from 'react';
 import {
   ArrowRight,
+  BarChart3,
+  Boxes,
   Check,
   Edit3,
   KeyRound,
   Lock,
+  MessageCircle,
   Package,
   Plus,
   Settings,
   ShieldCheck,
   ShoppingBag,
+  Tag,
   Trash2,
   Upload,
+  Users,
   X,
 } from 'lucide-react';
 import {
+  BeautyConcern,
+  OfferNotification,
   Order,
   OrderStatus,
   Product,
   ProductCategory,
+  ProductReview,
   ProductVariant,
+  PromoCoupon,
+  SkinHairType,
   StoreSettings,
 } from '../types';
 import {
@@ -41,35 +51,59 @@ import {
   validateUserImageUrl,
 } from '../utils/security';
 import {
+  BEAUTY_CONCERNS,
+  buildWhatsAppUrl,
   CATEGORY_LABELS,
   formatIQD,
   PRODUCT_CATEGORIES,
+  SKIN_HAIR_TYPES,
 } from '../utils/storeLogic';
+import {
+  AdminCustomersTab,
+  AdminInventoryTab,
+  AdminOffersCouponsTab,
+  AdminReportsTab,
+} from './AdminOperationsTabs';
 
 export interface AdminPanelContentProps {
   products: Product[];
   settings: StoreSettings;
   orders: Order[];
+  coupons: PromoCoupon[];
+  offers: OfferNotification[];
+  reviews: ProductReview[];
   adminCredential: StoredAdminCredential;
   onSaveCredential: (credential: StoredAdminCredential) => void;
   onSaveProducts: (products: Product[]) => void;
   onSaveSettings: (settings: StoreSettings) => void;
+  onSaveCoupons: (coupons: PromoCoupon[]) => void;
+  onSaveOffers: (offers: OfferNotification[]) => void;
+  onDeleteReview: (reviewId: string) => void;
   onUpdateOrderStatus: (orderId: string, status: OrderStatus) => void;
   onLockOut: () => void;
   onBackToStore: () => void;
 }
 
-type AdminTab = 'products' | 'orders' | 'settings';
+type AdminTab =
+  | 'reports'
+  | 'products'
+  | 'inventory'
+  | 'orders'
+  | 'customers'
+  | 'offers'
+  | 'settings';
 
 const ORDER_STATUSES: OrderStatus[] = [
   'قيد الانتظار',
   'تم التجهيز',
   'تم التوصيل',
+  'ملغي',
 ];
 
 function createEmptyProductDraft(): Product {
   return {
     id: `aura-${Date.now()}`,
+    sku: `AU-${Math.floor(100 + Math.random() * 900)}`,
     name: '',
     brand: 'أورا',
     category: 'perfumes',
@@ -90,6 +124,10 @@ function createEmptyProductDraft(): Product {
     },
     usageMethod: '',
     auraTip: '',
+    skinTypes: ['جميع أنواع البشرة'],
+    concerns: ['ترطيب عميق'],
+    stockQuantity: 15,
+    expiryDate: '2027-12-31',
     isBestseller: false,
     inStock: true,
     isNew: true,
@@ -101,15 +139,23 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
   products,
   settings,
   orders,
+  coupons,
+  offers,
+  reviews,
   adminCredential,
   onSaveCredential,
   onSaveProducts,
   onSaveSettings,
+  onSaveCoupons,
+  onSaveOffers,
+  onDeleteReview,
   onUpdateOrderStatus,
   onLockOut,
   onBackToStore,
 }) => {
-  const [activeTab, setActiveTab] = useState<AdminTab>('products');
+  const [activeTab, setActiveTab] = useState<AdminTab>('reports');
+  const [orderSearch, setOrderSearch] = useState('');
+  const [orderStatusFilter, setOrderStatusFilter] = useState<OrderStatus | 'all'>('all');
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [isCreatingNew, setIsCreatingNew] = useState(false);
   const [imageUrlInput, setImageUrlInput] = useState('');
@@ -169,7 +215,15 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
 
   const handleToggleInStock = (productId: string) => {
     onSaveProducts(
-      products.map((p) => (p.id === productId ? { ...p, inStock: !p.inStock } : p))
+      products.map((p) => {
+        if (p.id !== productId) return p;
+        const nextInStock = !p.inStock;
+        return {
+          ...p,
+          inStock: nextInStock,
+          stockQuantity: nextInStock ? Math.max(1, p.stockQuantity) : 0,
+        };
+      })
     );
   };
 
@@ -291,13 +345,18 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
 
     const safeImages = editingProduct.images.filter(isSafeRenderableImageSrc).slice(0, 6);
 
+    const safeStock = Math.max(0, Math.min(100_000, Math.round(editingProduct.stockQuantity || 0)));
     const sanitized: Product = {
       ...editingProduct,
+      sku: sanitizePlainText(editingProduct.sku ?? '', 32) || undefined,
       name: cleanName,
       brand: cleanBrand,
       description: cleanDesc,
       usageMethod: cleanUsage,
       auraTip: cleanTip,
+      stockQuantity: safeStock,
+      inStock: editingProduct.inStock && safeStock > 0,
+      expiryDate: editingProduct.expiryDate || undefined,
       isGiftSuitable: Boolean(editingProduct.isGiftSuitable),
       price: Math.round(editingProduct.price),
       oldPrice:
@@ -460,7 +519,20 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
       </div>
 
       {/* Admin Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+      <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
+        <button
+          type="button"
+          onClick={() => setActiveTab('reports')}
+          className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
+            activeTab === 'reports'
+              ? 'bg-[#8B6BB1] text-white'
+              : 'bg-[#F4EFF8] text-[#2D2338] hover:bg-[#EAE1F3]'
+          }`}
+        >
+          <BarChart3 className="h-4 w-4" />
+          <span>التقارير والملخص</span>
+        </button>
+
         <button
           type="button"
           onClick={() => setActiveTab('products')}
@@ -476,6 +548,19 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
 
         <button
           type="button"
+          onClick={() => setActiveTab('inventory')}
+          className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
+            activeTab === 'inventory'
+              ? 'bg-[#8B6BB1] text-white'
+              : 'bg-[#F4EFF8] text-[#2D2338] hover:bg-[#EAE1F3]'
+          }`}
+        >
+          <Boxes className="h-4 w-4" />
+          <span>المخزون والصلاحية</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setActiveTab('orders')}
           className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
             activeTab === 'orders'
@@ -484,7 +569,33 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
           }`}
         >
           <ShoppingBag className="h-4 w-4" />
-          <span>سجل الطلبات ({orders.length})</span>
+          <span>الطلبات ({orders.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('customers')}
+          className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
+            activeTab === 'customers'
+              ? 'bg-[#8B6BB1] text-white'
+              : 'bg-[#F4EFF8] text-[#2D2338] hover:bg-[#EAE1F3]'
+          }`}
+        >
+          <Users className="h-4 w-4" />
+          <span>العملاء</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('offers')}
+          className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
+            activeTab === 'offers'
+              ? 'bg-[#8B6BB1] text-white'
+              : 'bg-[#F4EFF8] text-[#2D2338] hover:bg-[#EAE1F3]'
+          }`}
+        >
+          <Tag className="h-4 w-4" />
+          <span>العروض والكوبونات</span>
         </button>
 
         <button
@@ -501,9 +612,37 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
           }`}
         >
           <Settings className="h-4 w-4" />
-          <span>إعدادات المتجر</span>
+          <span>الإعدادات</span>
         </button>
       </div>
+
+      {/* TAB: REPORTS */}
+      {activeTab === 'reports' && (
+        <AdminReportsTab products={products} orders={orders} reviews={reviews} />
+      )}
+
+      {/* TAB: INVENTORY & EXPIRY */}
+      {activeTab === 'inventory' && (
+        <AdminInventoryTab products={products} onSaveProducts={onSaveProducts} />
+      )}
+
+      {/* TAB: CUSTOMERS */}
+      {activeTab === 'customers' && (
+        <AdminCustomersTab orders={orders} storeName={settings.storeName} />
+      )}
+
+      {/* TAB: OFFERS, COUPONS & REVIEWS */}
+      {activeTab === 'offers' && (
+        <AdminOffersCouponsTab
+          coupons={coupons}
+          offers={offers}
+          reviews={reviews}
+          products={products}
+          onSaveCoupons={onSaveCoupons}
+          onSaveOffers={onSaveOffers}
+          onDeleteReview={onDeleteReview}
+        />
+      )}
 
       {/* TAB 1: PRODUCTS CRUD */}
       {activeTab === 'products' && (
@@ -604,79 +743,135 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
       )}
 
       {/* TAB 2: ORDERS LOG */}
-      {activeTab === 'orders' && (
-        <div className="space-y-4">
-          <h2 className="font-heading text-base font-extrabold text-[#2D2338]">
-            سجل الطلبات المستلمة
-          </h2>
-          {orders.length === 0 ? (
-            <div className="rounded-2xl border border-[#EAE4DC] bg-[#F4EFF8]/60 p-10 text-center">
-              <p className="font-heading text-sm font-bold text-[#2D2338]">لا توجد طلبات مسجلة بعد</p>
-              <p className="mt-1 text-xs text-[#6C5F7A]">
-                ستظهر هنا تلقائياً جميع الطلبات المرسلة عبر سلة التسوق.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {orders.map((order) => (
-                <div
-                  key={order.id}
-                  className="rounded-2xl border border-[#EAE4DC] bg-white p-4 shadow-[0_6px_22px_-12px_rgba(45,35,56,0.1)] sm:p-5"
+      {activeTab === 'orders' && (() => {
+        const filteredOrders = orders.filter((order) => {
+          if (orderStatusFilter !== 'all' && order.status !== orderStatusFilter) return false;
+          const q = orderSearch.trim().toLowerCase();
+          if (q) {
+            const hay = `${order.id} ${order.customerName} ${order.customerPhone} ${order.governorate}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        return (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-heading text-base font-extrabold text-[#2D2338]">
+                سجل الطلبات المستلمة ({filteredOrders.length})
+              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="search"
+                  maxLength={60}
+                  value={orderSearch}
+                  onChange={(e) => setOrderSearch(sanitizeLiveInput(e.target.value, 60))}
+                  placeholder="بحث برقم الطلب أو الاسم أو الهاتف..."
+                  className="h-9 rounded-xl border border-[#EAE4DC] bg-white px-3 text-xs text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
+                />
+                <select
+                  value={orderStatusFilter}
+                  onChange={(e) => setOrderStatusFilter(e.target.value as OrderStatus | 'all')}
+                  className="h-9 rounded-xl border border-[#EAE4DC] bg-white px-3 text-xs font-bold text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAE4DC] pb-3">
-                    <div>
-                      <span className="font-label text-sm font-extrabold text-[#8B6BB1] tabular-nums">
-                        #{order.id}
-                      </span>
-                      <span className="mx-2 text-[#6C5F7A]">·</span>
-                      <span className="text-sm font-bold text-[#2D2338]">
-                        {order.customerName}
-                      </span>
-                      <p className="mt-0.5 text-xs text-[#6C5F7A]">
-                        {order.customerPhone} · {order.governorate} — {order.address}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <span className="font-label text-sm font-extrabold text-[#2D2338] tabular-nums">
-                        {formatIQD(order.total)}
-                      </span>
-                      <label className="sr-only" htmlFor={`status-${order.id}`}>
-                        حالة الطلب {order.id}
-                      </label>
-                      <select
-                        id={`status-${order.id}`}
-                        value={order.status}
-                        onChange={(e) =>
-                          onUpdateOrderStatus(order.id, e.target.value as OrderStatus)
-                        }
-                        className="h-9 rounded-xl border border-[#EAE4DC] bg-[#F4EFF8] px-3 text-xs font-bold text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
-                      >
-                        {ORDER_STATUSES.map((st) => (
-                          <option key={st} value={st}>
-                            {st}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  <ul className="mt-3 space-y-1 text-xs text-[#6C5F7A]">
-                    {order.items.map((item, idx) => (
-                      <li key={idx}>
-                        • {item.productName} ({item.variantLabel}) × {item.quantity} —{' '}
-                        <span className="font-label font-semibold text-[#2D2338] tabular-nums">
-                          {formatIQD(item.unitPrice * item.quantity)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
+                  <option value="all">كل الحالات</option>
+                  {ORDER_STATUSES.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-          )}
-        </div>
-      )}
+
+            {filteredOrders.length === 0 ? (
+              <div className="rounded-2xl border border-[#EAE4DC] bg-[#F4EFF8]/60 p-10 text-center">
+                <p className="font-heading text-sm font-bold text-[#2D2338]">لا توجد طلبات مطابقة</p>
+                <p className="mt-1 text-xs text-[#6C5F7A]">
+                  ستظهر هنا تلقائياً جميع الطلبات المرسلة عبر سلة التسوق.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {filteredOrders.map((order) => {
+                  const customerDigits = order.customerPhone.replace(/[^\d]/g, '');
+                  const waPhone = customerDigits.startsWith('07')
+                    ? `964${customerDigits.slice(1)}`
+                    : customerDigits;
+                  const followUpUrl = buildWhatsAppUrl(
+                    waPhone,
+                    `مرحباً ${order.customerName}، معكِ فريق ${settings.storeName}. تحديث بخصوص طلبكِ رقم #${order.id}: الحالة الحالية (${order.status}).`
+                  );
+                  return (
+                    <div
+                      key={order.id}
+                      className="rounded-2xl border border-[#EAE4DC] bg-white p-4 shadow-[0_6px_22px_-12px_rgba(45,35,56,0.1)] sm:p-5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAE4DC] pb-3">
+                        <div>
+                          <span className="font-label text-sm font-extrabold text-[#8B6BB1] tabular-nums">
+                            #{order.id}
+                          </span>
+                          <span className="mx-2 text-[#6C5F7A]">·</span>
+                          <span className="text-sm font-bold text-[#2D2338]">
+                            {order.customerName}
+                          </span>
+                          <p className="mt-0.5 text-xs text-[#6C5F7A]">
+                            {order.customerPhone} · {order.governorate} — {order.address}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <span className="font-label text-sm font-extrabold text-[#2D2338] tabular-nums">
+                            {formatIQD(order.total)}
+                          </span>
+                          <label className="sr-only" htmlFor={`status-${order.id}`}>
+                            حالة الطلب {order.id}
+                          </label>
+                          <select
+                            id={`status-${order.id}`}
+                            value={order.status}
+                            onChange={(e) =>
+                              onUpdateOrderStatus(order.id, e.target.value as OrderStatus)
+                            }
+                            className="h-9 rounded-xl border border-[#EAE4DC] bg-[#F4EFF8] px-3 text-xs font-bold text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
+                          >
+                            {ORDER_STATUSES.map((st) => (
+                              <option key={st} value={st}>
+                                {st}
+                              </option>
+                            ))}
+                          </select>
+                          <a
+                            href={followUpUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-label inline-flex h-9 items-center gap-1 rounded-xl bg-[#2D2338] px-3 text-xs font-bold text-white hover:bg-[#413350]"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" />
+                            <span>واتساب</span>
+                          </a>
+                        </div>
+                      </div>
+
+                      <ul className="mt-3 space-y-1 text-xs text-[#6C5F7A]">
+                        {order.items.map((item, idx) => (
+                          <li key={idx}>
+                            • {item.productName} ({item.variantLabel}) × {item.quantity} —{' '}
+                            <span className="font-label font-semibold text-[#2D2338] tabular-nums">
+                              {formatIQD(item.unitPrice * item.quantity)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* TAB 3: STORE SETTINGS & CHANGE PASSCODE */}
       {activeTab === 'settings' && (
@@ -997,6 +1192,126 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                       }
                       className="mt-1 h-11 w-full rounded-xl border border-[#EAE4DC] px-3 text-sm tabular-nums text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
                     />
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-2 sm:col-span-2">
+                  <div>
+                    <label htmlFor="prod-sku" className="block text-xs font-bold text-[#2D2338]">
+                      رمز المنتج (SKU)
+                    </label>
+                    <input
+                      id="prod-sku"
+                      type="text"
+                      maxLength={32}
+                      value={editingProduct.sku ?? ''}
+                      onChange={(e) =>
+                        setEditingProduct({
+                          ...editingProduct,
+                          sku: sanitizeLiveInput(e.target.value, 32),
+                        })
+                      }
+                      placeholder="AU-SK-001"
+                      className="mt-1 h-11 w-full rounded-xl border border-[#EAE4DC] px-3 text-xs uppercase text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="prod-stock" className="block text-xs font-bold text-[#2D2338]">
+                      الكمية في المخزون
+                    </label>
+                    <input
+                      id="prod-stock"
+                      type="number"
+                      min={0}
+                      max={100000}
+                      value={editingProduct.stockQuantity}
+                      onChange={(e) => {
+                        const qty = Math.max(0, Math.min(100000, Number(e.target.value) || 0));
+                        setEditingProduct({
+                          ...editingProduct,
+                          stockQuantity: qty,
+                          inStock: qty > 0,
+                        });
+                      }}
+                      className="mt-1 h-11 w-full rounded-xl border border-[#EAE4DC] px-3 text-xs tabular-nums text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="prod-expiry" className="block text-xs font-bold text-[#2D2338]">
+                      تاريخ انتهاء الصلاحية
+                    </label>
+                    <input
+                      id="prod-expiry"
+                      type="date"
+                      value={editingProduct.expiryDate ?? ''}
+                      onChange={(e) =>
+                        setEditingProduct({
+                          ...editingProduct,
+                          expiryDate: e.target.value || undefined,
+                        })
+                      }
+                      className="mt-1 h-11 w-full rounded-xl border border-[#EAE4DC] px-3 text-xs text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Skin/Hair Types & Concerns Tags */}
+              <div className="space-y-3 rounded-2xl bg-[#F4EFF8]/50 p-4">
+                <div>
+                  <p className="text-xs font-extrabold text-[#2D2338]">نوع البشرة أو الشعر المناسب</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {SKIN_HAIR_TYPES.map((type) => {
+                      const active = (editingProduct.skinTypes ?? []).includes(type);
+                      return (
+                        <button
+                          key={type}
+                          type="button"
+                          onClick={() => {
+                            const curr = editingProduct.skinTypes ?? [];
+                            const next: SkinHairType[] = active
+                              ? curr.filter((t) => t !== type)
+                              : [...curr, type];
+                            setEditingProduct({ ...editingProduct, skinTypes: next });
+                          }}
+                          className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold ${
+                            active
+                              ? 'border-[#8B6BB1] bg-[#8B6BB1] text-white'
+                              : 'border-[#EAE4DC] bg-white text-[#2D2338]'
+                          }`}
+                        >
+                          {type}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-xs font-extrabold text-[#2D2338]">الاحتياج والهدف</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {BEAUTY_CONCERNS.map((concern) => {
+                      const active = (editingProduct.concerns ?? []).includes(concern);
+                      return (
+                        <button
+                          key={concern}
+                          type="button"
+                          onClick={() => {
+                            const curr = editingProduct.concerns ?? [];
+                            const next: BeautyConcern[] = active
+                              ? curr.filter((c) => c !== concern)
+                              : [...curr, concern];
+                            setEditingProduct({ ...editingProduct, concerns: next });
+                          }}
+                          className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold ${
+                            active
+                              ? 'border-[#2D2338] bg-[#2D2338] text-white'
+                              : 'border-[#EAE4DC] bg-white text-[#2D2338]'
+                          }`}
+                        >
+                          {concern}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>

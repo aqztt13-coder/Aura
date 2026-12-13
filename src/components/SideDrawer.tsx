@@ -4,16 +4,18 @@ import {
   Heart,
   Home,
   Lock,
+  MessageCircle,
   ShoppingBag,
   X,
 } from 'lucide-react';
 import { AppView, CategoryId } from '../types';
-import { CATEGORY_LABELS } from '../utils/storeLogic';
+import { buildWhatsAppInquiryUrl, CATEGORY_LABELS } from '../utils/storeLogic';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface SideDrawerProps {
   isOpen: boolean;
   storeName: string;
+  whatsappNumber: string;
   onClose: () => void;
   onNavigate: (view: AppView) => void;
   onSelectCategory: (category: CategoryId) => void;
@@ -22,6 +24,7 @@ interface SideDrawerProps {
 const QUICK_CATEGORIES: CategoryId[] = [
   'perfumes',
   'skincare',
+  'haircare',
   'makeup',
   'gifts',
 ];
@@ -29,6 +32,7 @@ const QUICK_CATEGORIES: CategoryId[] = [
 export const SideDrawer: React.FC<SideDrawerProps> = ({
   isOpen,
   storeName,
+  whatsappNumber,
   onClose,
   onNavigate,
   onSelectCategory,
@@ -40,6 +44,7 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
   const shortBrand = storeName.split('—')[0]?.trim() || 'أورا';
   const subtitle =
     storeName.split('—')[1]?.trim() || 'عطور ومستحضرات تجميل وعناية يومية';
+  const whatsappSupportUrl = buildWhatsAppInquiryUrl(whatsappNumber, storeName);
 
   const navigateAndClose = (view: AppView) => {
     onNavigate(view);
@@ -130,6 +135,16 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
               <ShoppingBag className="h-4 w-4 text-[#8B6BB1]" />
               <span>سلة مشترياتكِ</span>
             </button>
+            <a
+              href={whatsappSupportUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={onClose}
+              className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-sm font-bold text-[#2D2338] transition-colors hover:bg-[#F4EFF8]"
+            >
+              <MessageCircle className="h-4 w-4 text-[#8B6BB1]" />
+              <span>استفسار أو متابعة طلب (واتساب)</span>
+            </a>
           </nav>
 
           <div className="border-t border-[#EAE4DC] pt-4">

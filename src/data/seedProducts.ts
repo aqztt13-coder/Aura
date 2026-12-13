@@ -1,4 +1,4 @@
-import { OfferNotification, Product, StoreSettings } from '../types';
+import { OfferNotification, Product, PromoCoupon, StoreSettings } from '../types';
 import { getStudioArtDataUri } from '../utils/productArt';
 
 export const HERO_BANNER_IMAGE = '/src/assets/images/aura_hero_marble_1797168151052.jpg';
@@ -30,6 +30,51 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   deliveryFees: DEFAULT_DELIVERY_FEES,
 };
 
+export const DEFAULT_COUPONS: PromoCoupon[] = [
+  {
+    code: 'WELCOME10',
+    discountRate: 0.1,
+    label: 'خصم ترحيبي 10%',
+    isActive: true,
+    expiresAt: '2027-12-31',
+  },
+  {
+    code: 'AURA15',
+    discountRate: 0.15,
+    minSubtotal: 100000,
+    label: 'خصم 15% للطلبات فوق 100,000 د.ع',
+    isActive: true,
+    expiresAt: '2027-12-31',
+  },
+];
+
+export const BRAND_SHOWCASE: {
+  name: string;
+  tagline: string;
+  specialty: string;
+}[] = [
+  {
+    name: 'أورا',
+    tagline: 'عطور ناعمة وبوكسات هدايا',
+    specialty: 'روائح هادئة بثبات يومي',
+  },
+  {
+    name: 'أورا كير',
+    tagline: 'عناية متوازنة بالبشرة',
+    specialty: 'تركيبات لطيفة خالية من القسوة',
+  },
+  {
+    name: 'أورا هير',
+    tagline: 'تغذية وعناية بالشعر',
+    specialty: 'زيوت نباتية وماسك ترطيب عميق',
+  },
+  {
+    name: 'أورا بيوتي',
+    tagline: 'مكياج يومي طبيعي',
+    specialty: 'درجات مخملية تليق بكل إطلالة',
+  },
+];
+
 export const STORE_NOTIFICATIONS: OfferNotification[] = [
   {
     id: 'offer-welcome10',
@@ -60,6 +105,7 @@ export const SEED_PRODUCTS: Product[] = [
   // 1. عطور ناعمة (Soft Perfumes)
   {
     id: 'aura-lavender-dew',
+    sku: 'AU-PF-001',
     name: 'عطر ندى الخزامى',
     brand: 'أورا',
     category: 'perfumes',
@@ -82,8 +128,14 @@ export const SEED_PRODUCTS: Product[] = [
       heart: 'الياسمين الأبيض، زهرة القطن، السوسن الهادئ',
       base: 'المسك الأبيض، خشب الأرز، فانيلا خفيفة',
     },
+    usageMethod:
+      'رشّيه على نقاط النبض (المعصمين وخلف الأذن والرقبة) من مسافة 15 سم دون فرك.',
     auraTip:
       'رشّيه على معصميكِ وخلف الأذن مباشرة بعد ترطيب بشرتكِ بكريم غير معطّر، وستلاحظين كيف يبقى أثره الناعم لساعات أطول.',
+    skinTypes: ['جميع أنواع البشرة', 'بشرة حساسة'],
+    concerns: ['ثبات يومي'],
+    stockQuantity: 18,
+    expiryDate: '2028-06-30',
     isBestseller: true,
     inStock: true,
     isNew: true,
@@ -91,6 +143,7 @@ export const SEED_PRODUCTS: Product[] = [
   },
   {
     id: 'aura-marble-musk',
+    sku: 'AU-PF-002',
     name: 'عطر مسك الرخام',
     brand: 'أورا',
     category: 'perfumes',
@@ -112,8 +165,14 @@ export const SEED_PRODUCTS: Product[] = [
       heart: 'السوسن البودري، الفاوانيا البيضاء، المسك الصافي',
       base: 'خشب الصندل الكريمي، الكشمير، عنبر أبيض ناعم',
     },
+    usageMethod:
+      'مثالي للرش على نقاط النبض والملابس القطنية لإحساس نظافة يدوم طوال الدوام.',
     auraTip:
       'رشة خفيفة واحدة على ياقة ملابسكِ أو شالكِ تمنحكِ هالة نظافة ناعمة طوال اليوم من دون مبالغة.',
+    skinTypes: ['جميع أنواع البشرة'],
+    concerns: ['ثبات يومي'],
+    stockQuantity: 14,
+    expiryDate: '2028-09-15',
     isBestseller: true,
     inStock: true,
     isNew: false,
@@ -121,6 +180,7 @@ export const SEED_PRODUCTS: Product[] = [
   },
   {
     id: 'aura-evening-vanilla',
+    sku: 'AU-PF-003',
     name: 'عطر فانيلا المساء',
     brand: 'أورا',
     category: 'perfumes',
@@ -142,8 +202,14 @@ export const SEED_PRODUCTS: Product[] = [
       heart: 'الورد الدمشقي، حبوب التونكا، الكراميل الهادئ',
       base: 'فانيلا مدغشقر، العنبر الدافئ، المسك المخملي',
     },
+    usageMethod:
+      'رشتان خلف الأذن وعلى المعصمين في المساء لثبات دافئ يرافقكِ لساعات.',
     auraTip:
       'لا تفركي معصميكِ بعد الرش حتى لا تتغيّر نوتات الفانيلا الدافئة؛ اتركيه يجف بهدوء على بشرتكِ.',
+    skinTypes: ['جميع أنواع البشرة'],
+    concerns: ['ثبات يومي'],
+    stockQuantity: 9,
+    expiryDate: '2028-03-20',
     isBestseller: false,
     inStock: true,
     isNew: true,
@@ -153,6 +219,7 @@ export const SEED_PRODUCTS: Product[] = [
   // 2. عناية بالبشرة (Skincare)
   {
     id: 'aura-daily-glow-serum',
+    sku: 'AU-SK-001',
     name: 'سيروم الإشراقة اليومية',
     brand: 'أورا كير',
     category: 'skincare',
@@ -178,6 +245,10 @@ export const SEED_PRODUCTS: Product[] = [
       'ضعي 3 قطرات على بشرة نظيفة ورطبة قليلاً صباحاً ومساءً، ووزّعيه بالطبطبة اللطيفة قبل المرطّب.',
     auraTip:
       'أفضل وقت لتطبيقه هو بعد غسل وجهكِ مباشرة وبشرتكِ ما زالت ندية قليلاً؛ هكذا يحبس الترطيب بشكل مضاعف.',
+    skinTypes: ['جميع أنواع البشرة', 'بشرة مختلطة', 'بشرة دهنية', 'بشرة حساسة'],
+    concerns: ['إشراقة وتوحيد اللون', 'ترطيب عميق'],
+    stockQuantity: 22,
+    expiryDate: '2027-07-15',
     isBestseller: true,
     inStock: true,
     isNew: true,
@@ -185,6 +256,7 @@ export const SEED_PRODUCTS: Product[] = [
   },
   {
     id: 'aura-calm-moisturizer',
+    sku: 'AU-SK-002',
     name: 'كريم الترطيب الهادئ',
     brand: 'أورا كير',
     category: 'skincare',
@@ -209,6 +281,10 @@ export const SEED_PRODUCTS: Product[] = [
       'خذي كمية بحجم حبة اللوز ودلّكيها بلطف على الوجه والرقبة كخطوة أخيرة في روتينكِ المسائي أو قبل واقي الشمس.',
     auraTip:
       'إذا شعرتِ بجفاف في الجو، ضعي طبقة إضافية خفيفة قبل النوم كقناع ليلي وستستيقظين ببشرة ناعمة ومرتاحة.',
+    skinTypes: ['بشرة جافة', 'بشرة حساسة', 'بشرة مختلطة'],
+    concerns: ['ترطيب عميق', 'تهدئة البشرة'],
+    stockQuantity: 4,
+    expiryDate: '2027-02-10',
     isBestseller: true,
     inStock: true,
     isNew: false,
@@ -216,19 +292,18 @@ export const SEED_PRODUCTS: Product[] = [
   },
   {
     id: 'aura-floral-cleanser',
+    sku: 'AU-SK-003',
     name: 'غسول الأزهار اللطيف',
     brand: 'أورا كير',
     category: 'skincare',
     price: 34000,
     images: [
-      getStudioArtDataUri('gentle-floral-cleanser'),
+      '/src/assets/images/aura_cleanser_bottle_1797182594786.jpg',
       getStudioArtDataUri('packaging-stone'),
     ],
     description:
       'غسول يومي برغوة حريرية خفيفة ينظّف البشرة من آثار اليوم والمكياج الخفيف من دون أن يترك ذلك الإحساس المزعج بالشدّ أو الجفاف.',
-    variants: [
-      { label: '150 مل', priceDelta: 0 },
-    ],
+    variants: [{ label: '150 مل', priceDelta: 0 }],
     detailsType: 'ingredients',
     keyIngredients: {
       first: 'ماء الورد المقطّر لانتعاش فوري وتنظيف لطيف',
@@ -239,15 +314,125 @@ export const SEED_PRODUCTS: Product[] = [
       'دلّكي ضغطة واحدة على بشرة مبللة بماء فاتر لمدة 30 ثانية بحركات دائرية ناعمة ثم اشطفيه بلطف.',
     auraTip:
       'استخدمي ماءً فاتراً وليس ساخناً أثناء غسل وجهكِ، وجفّفي بشرتكِ بالطبطبة بمنشفة ناعمة لتحافظي على هدوئها.',
+    skinTypes: ['جميع أنواع البشرة', 'بشرة حساسة', 'بشرة جافة'],
+    concerns: ['تهدئة البشرة', 'ترطيب عميق'],
+    stockQuantity: 16,
+    expiryDate: '2027-05-25',
     isBestseller: false,
     inStock: true,
     isNew: true,
     isGiftSuitable: false,
   },
 
-  // 3. مكياج يومي (Everyday Makeup)
+  // 3. عناية بالشعر (Haircare)
+  {
+    id: 'aura-argan-hair-serum',
+    sku: 'AU-HR-001',
+    name: 'سيروم الأرغان المغذّي للشعر',
+    brand: 'أورا هير',
+    category: 'haircare',
+    price: 46000,
+    oldPrice: 54000,
+    images: [
+      '/src/assets/images/aura_haircare_oil_1797182597487.jpg',
+      getStudioArtDataUri('packaging-stone'),
+    ],
+    description:
+      'سيروم خفيف بقطرات زيت الأرغان النقي وبذور الكتان يمنح أطراف شعركِ لمعاناً صحياً ويحميها من حرارة التصفيف والهيشان من دون أي ملمس دهني ثقيل.',
+    variants: [
+      { label: '50 مل', priceDelta: 0 },
+      { label: '100 مل', priceDelta: 22000 },
+    ],
+    detailsType: 'ingredients',
+    keyIngredients: {
+      first: 'زيت الأرغان المغربي البارد لتغذية الأطراف المتقصفة',
+      second: 'فيتامين E لحماية الشعرة من حرارة المجفّف والجفاف',
+      third: 'السكوالان النباتي الخفيف للمعان حريري فوري',
+    },
+    usageMethod:
+      'وزّعي قطرتين إلى ثلاث قطرات بين راحتي يديكِ ومرّريها على منتصف وأطراف الشعر الرطب أو الجاف.',
+    auraTip:
+      'ابدئي دائماً بكمية صغيرة جداً على الأطراف أولاً؛ قطرتان تكفيان للشعر المتوسط لتعطي لمعة نظيفة بلا تثقيل.',
+    skinTypes: ['شعر جاف وتالف', 'جميع أنواع الشعر'],
+    concerns: ['تنعيم ولمعان', 'تقوية وتكثيف'],
+    stockQuantity: 19,
+    expiryDate: '2027-11-20',
+    isBestseller: true,
+    inStock: true,
+    isNew: true,
+    isGiftSuitable: true,
+  },
+  {
+    id: 'aura-silky-hair-mask',
+    sku: 'AU-HR-002',
+    name: 'ماسك الترطيب العميق للشعر',
+    brand: 'أورا هير',
+    category: 'haircare',
+    price: 52000,
+    images: [
+      '/src/assets/images/aura_haircare_mask_1797182595752.jpg',
+      getStudioArtDataUri('packaging-stone'),
+    ],
+    description:
+      'ماسك كريمي غني يعيد الحيوية والنعومة للشعر المجهد من الصبغة أو الحرارة؛ يسهل تمشيط الشعر فوراً ويتركه حريرياً ومرطّباً طوال الأسبوع.',
+    variants: [{ label: '250 مل', priceDelta: 0 }],
+    detailsType: 'ingredients',
+    keyIngredients: {
+      first: 'زبدة الشيا الخام لإعادة بناء نعومة الألياف الجافة',
+      second: 'بروتين الحرير النباتي لتقليل التكسر والتشابك',
+      third: 'البانثينول (B5) لترطيب عميق ومرونة واضحة',
+    },
+    usageMethod:
+      'بعد الشامبو، وزّعي كمية مناسبة على أطراف الشعر المبلل واتركيه من 7 إلى 10 دقائق ثم اشطفيه بماء فاتر.',
+    auraTip:
+      'لنتيجة مضاعفة مرة أسبوعياً، لُفّي شعركِ بمنشفة دافئة أثناء وضع الماسك لتتفتح المسام ويمتص التغذية بعمق.',
+    skinTypes: ['شعر جاف وتالف', 'جميع أنواع الشعر'],
+    concerns: ['ترطيب عميق', 'تنعيم ولمعان'],
+    stockQuantity: 12,
+    expiryDate: '2027-04-30',
+    isBestseller: false,
+    inStock: true,
+    isNew: true,
+    isGiftSuitable: false,
+  },
+  {
+    id: 'aura-rosemary-hair-mist',
+    sku: 'AU-HR-003',
+    name: 'ميست إكليل الجبل والخزامى للشعر',
+    brand: 'أورا هير',
+    category: 'haircare',
+    price: 38000,
+    images: [
+      '/src/assets/images/aura_haircare_mist_1797182615754.jpg',
+      getStudioArtDataUri('packaging-stone'),
+    ],
+    description:
+      'رذاذ نباتي خالٍ من الكحول المجفّف، ينعش فروة الرأس ويعطّر خصلات الشعر برائحة عشبية هادئة مع دعم حيوية الجذور وتقليل النفشة اليومية.',
+    variants: [{ label: '100 مل', priceDelta: 0 }],
+    detailsType: 'ingredients',
+    keyIngredients: {
+      first: 'مقطّر إكليل الجبل الطبيعي لتنشيط حيوية الفروة',
+      second: 'ماء الخزامى الهادئ لعطر ناعم يدوم دون تجفيف',
+      third: 'البيوتين الخفيف لدعم قوة ولمعان الشعرة',
+    },
+    usageMethod:
+      'رشّيه على الجذور النظيفة مع تدليك خفيف بأطراف الأصابع، أو على طول الشعر لإنتعاش وعطر لطيف.',
+    auraTip:
+      'احتفظي به في حقيبتكِ اليومية؛ رشة سريعة بعد الخروج تمنح شعركِ رائحة نظافة هادئة ولمعة مرتّبة.',
+    skinTypes: ['جميع أنواع الشعر', 'شعر دهني وخفيف'],
+    concerns: ['تقوية وتكثيف', 'ثبات يومي'],
+    stockQuantity: 5,
+    expiryDate: '2027-01-25',
+    isBestseller: false,
+    inStock: true,
+    isNew: true,
+    isGiftSuitable: true,
+  },
+
+  // 4. مكياج يومي (Everyday Makeup)
   {
     id: 'aura-velvet-lip-tint',
+    sku: 'AU-MK-001',
     name: 'تنت الشفاه المخملي',
     brand: 'أورا بيوتي',
     category: 'makeup',
@@ -275,6 +460,10 @@ export const SEED_PRODUCTS: Product[] = [
       'ضعي نقطتين في منتصف الشفاه وادمجيهما بأطراف أصابعكِ لإطلالة ناعمة، أو مرّريه بالكامل للون أوضح.',
     auraTip:
       'ضعي لمسة صغيرة جداً منه على وجنتيكِ وادمجيه سريعاً لتحصلي على تناغم طبيعي ومشرق في دقيقة واحدة.',
+    skinTypes: ['جميع أنواع البشرة', 'بشرة جافة'],
+    concerns: ['إطلالة طبيعية', 'ثبات يومي'],
+    stockQuantity: 27,
+    expiryDate: '2027-10-15',
     isBestseller: true,
     inStock: true,
     isNew: true,
@@ -282,6 +471,7 @@ export const SEED_PRODUCTS: Product[] = [
   },
   {
     id: 'aura-soft-blush',
+    sku: 'AU-MK-002',
     name: 'بلاشر ناعم بلمسة حريرية',
     brand: 'أورا بيوتي',
     category: 'makeup',
@@ -307,6 +497,10 @@ export const SEED_PRODUCTS: Product[] = [
       'ربّتي بفرشاة ناعمة أو بأطراف أصابعكِ على أعلى الخدين واسحبي اللون قليلاً نحو الصدغين.',
     auraTip:
       'لإطلالة مشرقة ومريحة، ضعي لمسة خفيفة جداً على جسر الأنف أيضاً وستبدين وكأنكِ استيقظتِ للتو بنشاط.',
+    skinTypes: ['جميع أنواع البشرة', 'بشرة مختلطة', 'بشرة دهنية'],
+    concerns: ['إطلالة طبيعية', 'ثبات يومي'],
+    stockQuantity: 15,
+    expiryDate: '2028-01-10',
     isBestseller: false,
     inStock: true,
     isNew: false,
@@ -314,12 +508,13 @@ export const SEED_PRODUCTS: Product[] = [
   },
   {
     id: 'aura-natural-mascara',
+    sku: 'AU-MK-003',
     name: 'ماسكارا طبيعية للرموش',
     brand: 'أورا بيوتي',
     category: 'makeup',
     price: 31000,
     images: [
-      getStudioArtDataUri('natural-mascara-wand'),
+      '/src/assets/images/aura_mascara_tube_1797182594974.jpg',
       getStudioArtDataUri('packaging-stone'),
     ],
     description:
@@ -338,15 +533,20 @@ export const SEED_PRODUCTS: Product[] = [
       'مرّري الفرشاة من جذور الرموش للأعلى بحركة متعرجة خفيفة؛ طبقة واحدة تكفي ليومكِ وطبقتان لمسائكِ.',
     auraTip:
       'لا تضخّي الفرشاة داخل العبوة كثيراً حتى لا يدخل الهواء وتبقى تركيبتها ناعمة ورطبة لفترة أطول.',
+    skinTypes: ['جميع أنواع البشرة', 'بشرة حساسة'],
+    concerns: ['إطلالة طبيعية', 'تقوية وتكثيف'],
+    stockQuantity: 11,
+    expiryDate: '2027-06-18',
     isBestseller: false,
     inStock: true,
     isNew: false,
     isGiftSuitable: false,
   },
 
-  // 4. مجموعات الدلال والهدايا (Self-Care & Gift Sets)
+  // 5. مجموعات الدلال والهدايا (Self-Care & Gift Sets)
   {
     id: 'aura-evening-relax-box',
+    sku: 'AU-GF-001',
     name: 'بوكس الاسترخاء المسائي',
     brand: 'أورا',
     category: 'gifts',
@@ -369,8 +569,14 @@ export const SEED_PRODUCTS: Product[] = [
       heart: 'زهر البابونج، الياسمين الأبيض، السوسن',
       base: 'المسك الأبيض، الفانيلا الدافئة، خشب الصندل',
     },
+    usageMethod:
+      'يُقدّم جاهزاً بتغليف أورا الكتاني مع إمكانية إضافة رسالة إهداء خاصة في ملاحظات الطلب.',
     auraTip:
       'أشعلي الشمعة لمدة نصف ساعة قبل النوم مع رشة خفيفة من العطر على وسادتكِ لتحوّلي غرفتكِ إلى مساحة هدوء حقيقية.',
+    skinTypes: ['جميع أنواع البشرة', 'بشرة حساسة'],
+    concerns: ['تهدئة البشرة', 'ثبات يومي'],
+    stockQuantity: 8,
+    expiryDate: '2028-04-01',
     isBestseller: true,
     inStock: true,
     isNew: true,
@@ -378,6 +584,7 @@ export const SEED_PRODUCTS: Product[] = [
   },
   {
     id: 'aura-perfume-care-set',
+    sku: 'AU-GF-002',
     name: 'مجموعة عطر وعناية يومية',
     brand: 'أورا',
     category: 'gifts',
@@ -399,8 +606,14 @@ export const SEED_PRODUCTS: Product[] = [
       heart: 'السوسن البودري، الفاوانيا، المسك النقي',
       base: 'الكشمير الدافئ، خشب الصندل، العنبر الأبيض',
     },
+    usageMethod:
+      'مثالية كهدية راقية للمناسبات والأعياد مع تغليف أورا المبطّن لحماية العبوات الزجاجية.',
     auraTip:
       'اختيار آمن ومضمون كهدية لأن رائحته نظيفة ومناسبة لكل الأذواق، كما أن السيروم يلائم جميع أنواع البشرة.',
+    skinTypes: ['جميع أنواع البشرة'],
+    concerns: ['إشراقة وتوحيد اللون', 'ثبات يومي'],
+    stockQuantity: 10,
+    expiryDate: '2027-12-01',
     isBestseller: true,
     inStock: true,
     isNew: false,
@@ -408,13 +621,16 @@ export const SEED_PRODUCTS: Product[] = [
   },
   {
     id: 'aura-morning-glow-box',
+    sku: 'AU-GF-003',
     name: 'صندوق إشراقة الصباح',
     brand: 'أورا',
     category: 'gifts',
     price: 118000,
+    oldPrice: 132000,
     images: [
-      getStudioArtDataUri('morning-glow-box'),
+      '/src/assets/images/hero_luxury_beauty_1797158142511.jpg',
       '/src/assets/images/aura_makeup_tint_1797168154142.jpg',
+      '/src/assets/images/aura_cleanser_bottle_1797182594786.jpg',
     ],
     description:
       'كل ما تحتاجينه لصباح سريع ومرتّب في علبة واحدة: غسول الأزهار اللطيف، كريم الترطيب الهادئ، وتنت الشفاه المخملي بدرجة ورد الخزامى.',
@@ -432,6 +648,10 @@ export const SEED_PRODUCTS: Product[] = [
       'ابدئي بالغسول، ثم طبقة خفيفة من الكريم المرطّب، واختمي بلمسة من التنت لتكوني جاهزة خلال ثلاث دقائق.',
     auraTip:
       'احتفظي بهذا الصندوق مرتّباً على طاولة التسريحة؛ وجود خطواتكِ الثلاث معاً يسهّل عليكِ الالتزام بروتينكِ كل صباح.',
+    skinTypes: ['جميع أنواع البشرة', 'بشرة جافة', 'بشرة حساسة'],
+    concerns: ['ترطيب عميق', 'إطلالة طبيعية'],
+    stockQuantity: 7,
+    expiryDate: '2027-09-01',
     isBestseller: false,
     inStock: true,
     isNew: true,

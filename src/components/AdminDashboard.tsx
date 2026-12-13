@@ -1,6 +1,14 @@
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { ArrowRight, Lock, ShieldAlert } from 'lucide-react';
-import { Order, OrderStatus, Product, StoreSettings } from '../types';
+import {
+  OfferNotification,
+  Order,
+  OrderStatus,
+  Product,
+  ProductReview,
+  PromoCoupon,
+  StoreSettings,
+} from '../types';
 import {
   AdminSessionToken,
   clearLockoutState,
@@ -33,10 +41,16 @@ interface AdminDashboardProps {
   products: Product[];
   settings: StoreSettings;
   orders: Order[];
+  coupons: PromoCoupon[];
+  offers: OfferNotification[];
+  reviews: ProductReview[];
   adminCredential: StoredAdminCredential | null;
   onSaveCredential: (credential: StoredAdminCredential) => void;
   onSaveProducts: (products: Product[]) => void;
   onSaveSettings: (settings: StoreSettings) => void;
+  onSaveCoupons: (coupons: PromoCoupon[]) => void;
+  onSaveOffers: (offers: OfferNotification[]) => void;
+  onDeleteReview: (reviewId: string) => void;
   onUpdateOrderStatus: (orderId: string, status: OrderStatus) => void;
   onBackToStore: () => void;
 }
@@ -45,10 +59,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   products,
   settings,
   orders,
+  coupons,
+  offers,
+  reviews,
   adminCredential,
   onSaveCredential,
   onSaveProducts,
   onSaveSettings,
+  onSaveCoupons,
+  onSaveOffers,
+  onDeleteReview,
   onUpdateOrderStatus,
   onBackToStore,
 }) => {
@@ -230,10 +250,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           products={products}
           settings={settings}
           orders={orders}
+          coupons={coupons}
+          offers={offers}
+          reviews={reviews}
           adminCredential={adminCredential}
           onSaveCredential={onSaveCredential}
           onSaveProducts={onSaveProducts}
           onSaveSettings={onSaveSettings}
+          onSaveCoupons={onSaveCoupons}
+          onSaveOffers={onSaveOffers}
+          onDeleteReview={onDeleteReview}
           onUpdateOrderStatus={onUpdateOrderStatus}
           onLockOut={lockDashboard}
           onBackToStore={onBackToStore}

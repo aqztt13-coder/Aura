@@ -1,11 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  aggregateCustomersFromOrders,
+  buildWhatsAppInquiryUrl,
   buildWhatsAppOrderMessage,
+  buildWhatsAppOrderTrackUrl,
   buildWhatsAppUrl,
   calculateCartTotals,
   filterAndSortProducts,
   formatIQD,
+  getDiscountPercent,
+  getExpiryStatus,
+  getProductRatingStats,
   validateCheckoutForm,
 } from './storeLogic';
 import {
@@ -22,8 +28,8 @@ import {
   validatePasscodeStrength,
   verifyPasscode,
 } from './crypto';
-import { SEED_PRODUCTS } from '../data/seedProducts';
-import { Order } from '../types';
+import { DEFAULT_COUPONS, SEED_PRODUCTS } from '../data/seedProducts';
+import { Order, ProductReview, PromoCoupon } from '../types';
 
 test('formatIQD formats Iraqi Dinar cleanly', () => {
   assert.equal(formatIQD(92000), '92,000 د.ع');
@@ -31,15 +37,35 @@ test('formatIQD formats Iraqi Dinar cleanly', () => {
   assert.equal(formatIQD(-100), '0 د.ع');
 });
 
-test('filterAndSortProducts normalizes Arabic characters and filters by category, quickFilter, and price', () => {
-  assert.equal(SEED_PRODUCTS.length, 12);
+test('filterAndSortProducts normalizes Arabic characters and filters by category, haircare, skinType, concern, price, and quickFilter', () => {
+  assert.equal(SEED_PRODUCTS.length, 15);
   const perfumes = filterAndSortProducts(SEED_PRODUCTS, { category: 'perfumes' });
   assert.equal(perfumes.length, 3);
   assert.ok(perfumes.every((p) => p.category === 'perfumes'));
 
+  const haircare = filterAndSortProducts(SEED_PRODUCTS, { category: 'haircare' });
+  assert.equal(haircare.length, 3);
+  assert.ok(haircare.every((p) => p.category === 'haircare'));
+
   // Search with un-hamzated Alef "اشراقه" should match "سيروم الإشراقة اليومية"
   const searchMatch = filterAndSortProducts(SEED_PRODUCTS, { searchQuery: 'اشراقه' });
   assert.ok(searchMatch.some((p) => p.id === 'aura-daily-glow-serum'));
+
+  // Search by SKU should also match
+  const skuMatch = filterAndSortProducts(SEED_PRODUCTS, { searchQuery: 'AU-SK-001' });
+  assert.ok(skuMatch.some((p) => p.id === 'aura-daily-glow-serum'));
+
+  // Faceted skin/hair type and concern filtering
+  const damagedHair = filterAndSortProducts(SEED_PRODUCTS, {
+    skinType: 'شعر جاف وتالف',
+    concern: 'تنعيم ولمعان',
+  });
+  assert.ok(damagedHair.length >= 1);
+  assert.ok(damagedHair.every((p) => p.skinTypes?.includes('شعر جاف وتالف')));
+
+  // Price range filtering
+  const budgetItems = filterAndSortProducts(SEED_PRODUCTS, { maxPrice: 35000 });
+  assert.ok(budgetItems.length > 0 && budgetItems.every((p) => p.price <= 35000));
 
   const sortedAsc = filterAndSortProducts(SEED_PRODUCTS, { sortBy: 'price-asc' });
   for (let i = 1; i < sortedAsc.length; i++) {
@@ -49,8 +75,84 @@ test('filterAndSortProducts normalizes Arabic characters and filters by category
   const bestsellers = filterAndSortProducts(SEED_PRODUCTS, { quickFilter: 'bestsellers' });
   assert.ok(bestsellers.length > 0 && bestsellers.every((p) => p.isBestseller));
 
+  const offers = filterAndSortProducts(SEED_PRODUCTS, { quickFilter: 'offers' });
+  assert.ok(offers.length > 0 && offers.every((p) => Boolean(p.oldPrice && p.oldPrice > p.price)));
+
   const gifts = filterAndSortProducts(SEED_PRODUCTS, { quickFilter: 'gifts' });
   assert.ok(gifts.length > 0 && gifts.every((p) => p.isGiftSuitable || p.category === 'gifts'));
+});
+
+test('getDiscountPercent, getProductRatingStats, getExpiryStatus, and aggregateCustomersFromOrders work accurately', () => {
+  assert.equal(getDiscountPercent(75000, 100000), 25);
+  assert.equal(getDiscountPercent(75000, undefined), null);
+
+  // Zero fake ratings when no reviews exist
+  assert.deepEqual(getProductRatingStats('aura-lavender-dew', []), { average: 0, count: 0 });
+  const realReviews: ProductReview[] = [
+    {
+      id: 'rev-1',
+      productId: 'aura-lavender-dew',
+      authorName: 'سارة',
+      rating: 5,
+      comment: 'ثبات رائع وهادئ',
+      createdAt: '2026-01-10T10:00:00.000Z',
+    },
+    {
+      id: 'rev-2',
+      productId: 'aura-lavender-dew',
+      authorName: 'مريم',
+      rating: 4,
+      comment: 'ناعم جداً للاستخدام اليومي',
+      createdAt: '2026-01-11T10:00:00.000Z',
+    },
+  ];
+  assert.deepEqual(getProductRatingStats('aura-lavender-dew', realReviews), { average: 4.5, count: 2 });
+
+  const nowMs = Date.parse('2026-06-01T00:00:00Z');
+  assert.equal(getExpiryStatus('2026-05-01', nowMs).status, 'expired');
+  assert.equal(getExpiryStatus('2026-07-15', nowMs).status, 'expiring-soon');
+  assert.equal(getExpiryStatus('2028-01-01', nowMs).status, 'valid');
+  assert.equal(getExpiryStatus(undefined, nowMs).status, 'none');
+
+  const orders: Order[] = [
+    {
+      id: 'AU-1001',
+      createdAt: '2026-05-01T12:00:00Z',
+      customerName: 'نور علي',
+      customerPhone: '07701234567',
+      governorate: 'بغداد',
+      address: 'المنصور',
+      items: [],
+      subtotal: 50000,
+      discount: 0,
+      deliveryFee: 5000,
+      total: 55000,
+      status: 'تم التوصيل',
+    },
+    {
+      id: 'AU-1002',
+      createdAt: '2026-05-15T12:00:00Z',
+      customerName: 'نور علي',
+      customerPhone: '0770 123 4567',
+      governorate: 'بغداد',
+      address: 'المنصور',
+      items: [],
+      subtotal: 40000,
+      discount: 0,
+      deliveryFee: 5000,
+      total: 45000,
+      status: 'قيد الانتظار',
+    },
+  ];
+  const customers = aggregateCustomersFromOrders(orders);
+  assert.equal(customers.length, 1);
+  assert.equal(customers[0].ordersCount, 2);
+  assert.equal(customers[0].totalSpent, 100000);
+
+  const inquiryUrl = buildWhatsAppInquiryUrl('+9647701234567', 'أورا', 'عطر ندى الخزامى');
+  assert.ok(inquiryUrl.startsWith('https://wa.me/9647701234567?text='));
+  const trackUrl = buildWhatsAppOrderTrackUrl('+9647701234567', 'AU-1001', 'أورا');
+  assert.ok(trackUrl.startsWith('https://wa.me/9647701234567?text='));
 });
 
 test('calculateCartTotals computes variant delta, WELCOME10 discount, and delivery fee', () => {
@@ -58,7 +160,7 @@ test('calculateCartTotals computes variant delta, WELCOME10 discount, and delive
     { productId: 'aura-lavender-dew', variantLabel: '100 مل', quantity: 1 }, // 92,000 + 32,000 = 124,000
     { productId: 'aura-velvet-lip-tint', variantLabel: 'ورد الخزامى', quantity: 2 }, // 28,000 * 2 = 56,000
   ];
-  const result = calculateCartTotals(cart, SEED_PRODUCTS, 'welcome10', 5000);
+  const result = calculateCartTotals(cart, SEED_PRODUCTS, 'welcome10', 5000, DEFAULT_COUPONS);
   assert.equal(result.itemCount, 3);
   assert.equal(result.subtotal, 180000);
   assert.equal(result.discount, 18000);
@@ -68,15 +170,29 @@ test('calculateCartTotals computes variant delta, WELCOME10 discount, and delive
   assert.equal(result.promoError, null);
 });
 
-test('calculateCartTotals rejects invalid promo code and enforces minimum for AURA15', () => {
+test('calculateCartTotals rejects invalid, inactive, or expired promo codes and enforces minimum for AURA15', () => {
   const smallCart = [{ productId: 'aura-velvet-lip-tint', variantLabel: 'ورد الخزامى', quantity: 1 }];
-  const invalidRes = calculateCartTotals(smallCart, SEED_PRODUCTS, 'BADCODE', 5000);
+  const invalidRes = calculateCartTotals(smallCart, SEED_PRODUCTS, 'BADCODE', 5000, DEFAULT_COUPONS);
   assert.equal(invalidRes.discount, 0);
   assert.ok(invalidRes.promoError);
 
-  const minRes = calculateCartTotals(smallCart, SEED_PRODUCTS, 'AURA15', 5000);
+  const minRes = calculateCartTotals(smallCart, SEED_PRODUCTS, 'AURA15', 5000, DEFAULT_COUPONS);
   assert.equal(minRes.discount, 0);
   assert.ok(minRes.promoError?.includes('100,000'));
+
+  const expiredCoupons: PromoCoupon[] = [
+    {
+      code: 'OLD20',
+      discountRate: 0.2,
+      minSubtotal: 0,
+      label: 'عرض منتهي',
+      isActive: true,
+      expiresAt: '2020-01-01',
+    },
+  ];
+  const expiredRes = calculateCartTotals(smallCart, SEED_PRODUCTS, 'OLD20', 5000, expiredCoupons);
+  assert.equal(expiredRes.discount, 0);
+  assert.ok(expiredRes.promoError);
 });
 
 test('validateCheckoutForm validates required Arabic customer info and Iraqi phone', () => {

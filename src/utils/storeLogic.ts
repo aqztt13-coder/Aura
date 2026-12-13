@@ -1,11 +1,17 @@
+import { DEFAULT_COUPONS } from '../data/seedProducts';
 import {
+  BeautyConcern,
   CartItem,
   CategoryId,
+  CustomerSummary,
   Order,
   OrderItemSummary,
   Product,
   ProductCategory,
+  ProductReview,
+  PromoCoupon,
   QuickFilterId,
+  SkinHairType,
   SortOption,
 } from '../types';
 
@@ -13,6 +19,7 @@ export const CATEGORY_LABELS: Record<CategoryId, string> = {
   all: 'الكل',
   perfumes: 'عطور ناعمة',
   skincare: 'عناية بالبشرة',
+  haircare: 'عناية بالشعر',
   makeup: 'مكياج يومي',
   gifts: 'مجموعات الدلال والهدايا',
 };
@@ -20,6 +27,7 @@ export const CATEGORY_LABELS: Record<CategoryId, string> = {
 export const PRODUCT_CATEGORIES: { id: ProductCategory; label: string }[] = [
   { id: 'perfumes', label: 'عطور ناعمة' },
   { id: 'skincare', label: 'عناية بالبشرة' },
+  { id: 'haircare', label: 'عناية بالشعر' },
   { id: 'makeup', label: 'مكياج يومي' },
   { id: 'gifts', label: 'مجموعات الدلال والهدايا' },
 ];
@@ -28,10 +36,47 @@ export const QUICK_FILTERS: { id: QuickFilterId; label: string }[] = [
   { id: 'all', label: 'الكل' },
   { id: 'bestsellers', label: 'الأكثر طلباً' },
   { id: 'newest', label: 'وصل حديثاً' },
+  { id: 'offers', label: 'عروض وتخفيضات' },
   { id: 'gifts', label: 'مناسب للهدايا' },
 ];
 
-export const PROMO_CODES: Record<string, { discountRate: number; minSubtotal?: number; label: string }> = {
+export const SKIN_HAIR_TYPES: SkinHairType[] = [
+  'جميع أنواع البشرة',
+  'بشرة جافة',
+  'بشرة دهنية',
+  'بشرة مختلطة',
+  'بشرة حساسة',
+  'جميع أنواع الشعر',
+  'شعر جاف وتالف',
+  'شعر دهني وخفيف',
+];
+
+export const BEAUTY_CONCERNS: BeautyConcern[] = [
+  'ترطيب عميق',
+  'إشراقة وتوحيد اللون',
+  'تهدئة البشرة',
+  'ثبات يومي',
+  'تقوية وتكثيف',
+  'تنعيم ولمعان',
+  'إطلالة طبيعية',
+];
+
+export const PRICE_RANGE_PRESETS: {
+  id: string;
+  label: string;
+  min?: number;
+  max?: number;
+}[] = [
+  { id: 'all', label: 'كل الأسعار' },
+  { id: 'under-40', label: 'أقل من 40,000 د.ع', max: 40000 },
+  { id: '40-90', label: '40,000 – 90,000 د.ع', min: 40000, max: 90000 },
+  { id: 'over-90', label: 'أكثر من 90,000 د.ع', min: 90000 },
+];
+
+export const PROMO_CODES: Record<
+  string,
+  { discountRate: number; minSubtotal?: number; label: string }
+> = {
   WELCOME10: {
     discountRate: 0.1,
     label: 'خصم ترحيبي 10%',
@@ -46,6 +91,12 @@ export const PROMO_CODES: Record<string, { discountRate: number; minSubtotal?: n
 export function formatIQD(amount: number): string {
   const safe = Math.max(0, Math.round(amount));
   return `${safe.toLocaleString('en-US')} د.ع`;
+}
+
+export function getDiscountPercent(price: number, oldPrice?: number): number | null {
+  if (!oldPrice || oldPrice <= price || oldPrice <= 0) return null;
+  const pct = Math.round(((oldPrice - price) / oldPrice) * 100);
+  return pct > 0 ? pct : null;
 }
 
 export function normalizeArabic(text: string): string {
@@ -64,13 +115,54 @@ export function getVariantUnitPrice(product: Product, variantLabel: string): num
   return Math.max(0, product.price + delta);
 }
 
+export function getProductRatingStats(
+  productId: string,
+  reviews: ProductReview[]
+): { average: number; count: number } {
+  const matching = reviews.filter((r) => r.productId === productId);
+  if (matching.length === 0) {
+    return { average: 0, count: 0 };
+  }
+  const sum = matching.reduce((acc, r) => acc + r.rating, 0);
+  return {
+    average: Number((sum / matching.length).toFixed(1)),
+    count: matching.length,
+  };
+}
+
+export type ExpiryStatus = 'expired' | 'expiring-soon' | 'valid' | 'none';
+
+export function getExpiryStatus(
+  expiryDate?: string,
+  nowMs: number = Date.now()
+): { status: ExpiryStatus; daysRemaining: number | null } {
+  if (!expiryDate || !/^\d{4}-\d{2}-\d{2}$/.test(expiryDate)) {
+    return { status: 'none', daysRemaining: null };
+  }
+  const parsed = Date.parse(`${expiryDate}T23:59:59Z`);
+  if (!Number.isFinite(parsed)) {
+    return { status: 'none', daysRemaining: null };
+  }
+  const diffDays = Math.ceil((parsed - nowMs) / (1000 * 60 * 60 * 24));
+  if (diffDays < 0) return { status: 'expired', daysRemaining: diffDays };
+  if (diffDays <= 90) return { status: 'expiring-soon', daysRemaining: diffDays };
+  return { status: 'valid', daysRemaining: diffDays };
+}
+
 export interface ProductFilterOptions {
   category?: CategoryId;
   quickFilter?: QuickFilterId;
   searchQuery?: string;
   brand?: string;
+  skinType?: SkinHairType | 'all';
+  concern?: BeautyConcern | 'all';
+  minPrice?: number;
+  maxPrice?: number;
   onlyBestsellers?: boolean;
+  onlyInStock?: boolean;
+  onlyOffers?: boolean;
   sortBy?: SortOption;
+  reviews?: ProductReview[];
 }
 
 export function filterAndSortProducts(
@@ -82,8 +174,15 @@ export function filterAndSortProducts(
     quickFilter = 'all',
     searchQuery = '',
     brand = 'all',
+    skinType = 'all',
+    concern = 'all',
+    minPrice,
+    maxPrice,
     onlyBestsellers = false,
+    onlyInStock = false,
+    onlyOffers = false,
     sortBy = 'featured',
+    reviews = [],
   } = options;
 
   const normalizedQuery = normalizeArabic(searchQuery);
@@ -95,7 +194,25 @@ export function filterAndSortProducts(
     if (brand !== 'all' && product.brand !== brand) {
       return false;
     }
+    if (skinType !== 'all' && !(product.skinTypes ?? []).includes(skinType)) {
+      return false;
+    }
+    if (concern !== 'all' && !(product.concerns ?? []).includes(concern)) {
+      return false;
+    }
+    if (typeof minPrice === 'number' && Number.isFinite(minPrice) && product.price < minPrice) {
+      return false;
+    }
+    if (typeof maxPrice === 'number' && Number.isFinite(maxPrice) && product.price > maxPrice) {
+      return false;
+    }
     if (onlyBestsellers && !product.isBestseller) {
+      return false;
+    }
+    if (onlyInStock && (!product.inStock || product.stockQuantity <= 0)) {
+      return false;
+    }
+    if (onlyOffers && !(product.oldPrice && product.oldPrice > product.price)) {
       return false;
     }
     if (quickFilter === 'bestsellers' && !product.isBestseller) {
@@ -104,12 +221,21 @@ export function filterAndSortProducts(
     if (quickFilter === 'newest' && !product.isNew) {
       return false;
     }
+    if (quickFilter === 'offers' && !(product.oldPrice && product.oldPrice > product.price)) {
+      return false;
+    }
     if (quickFilter === 'gifts' && !(product.isGiftSuitable || product.category === 'gifts')) {
       return false;
     }
     if (normalizedQuery) {
+      const notesStr = product.fragranceNotes
+        ? `${product.fragranceNotes.top} ${product.fragranceNotes.heart} ${product.fragranceNotes.base}`
+        : '';
+      const ingredientsStr = product.keyIngredients
+        ? `${product.keyIngredients.first} ${product.keyIngredients.second} ${product.keyIngredients.third}`
+        : '';
       const searchable = normalizeArabic(
-        `${product.name} ${product.brand} ${product.description} ${CATEGORY_LABELS[product.category]}`
+        `${product.name} ${product.brand} ${product.sku ?? ''} ${product.description} ${CATEGORY_LABELS[product.category]} ${notesStr} ${ingredientsStr} ${(product.skinTypes ?? []).join(' ')} ${(product.concerns ?? []).join(' ')}`
       );
       if (!searchable.includes(normalizedQuery)) {
         return false;
@@ -125,6 +251,15 @@ export function filterAndSortProducts(
     sorted.sort((a, b) => b.price - a.price);
   } else if (sortBy === 'newest') {
     sorted.sort((a, b) => Number(Boolean(b.isNew)) - Number(Boolean(a.isNew)));
+  } else if (sortBy === 'rating') {
+    sorted.sort((a, b) => {
+      const ra = getProductRatingStats(a.id, reviews);
+      const rb = getProductRatingStats(b.id, reviews);
+      if (rb.average !== ra.average) return rb.average - ra.average;
+      return rb.count - ra.count;
+    });
+  } else if (sortBy === 'bestsellers') {
+    sorted.sort((a, b) => Number(Boolean(b.isBestseller)) - Number(Boolean(a.isBestseller)));
   } else {
     sorted.sort((a, b) => Number(Boolean(b.isBestseller)) - Number(Boolean(a.isBestseller)));
   }
@@ -148,7 +283,9 @@ export function calculateCartTotals(
   cartItems: CartItem[],
   products: Product[],
   promoCodeInput: string,
-  deliveryFee: number
+  deliveryFee: number,
+  coupons: PromoCoupon[] = DEFAULT_COUPONS,
+  nowMs: number = Date.now()
 ): CartCalculationResult {
   const resolvedItems: (OrderItemSummary & { image: string; inStock: boolean })[] = [];
   let subtotal = 0;
@@ -167,7 +304,7 @@ export function calculateCartTotals(
       quantity: cartItem.quantity,
       unitPrice,
       image: product.images[0] ?? '',
-      inStock: product.inStock,
+      inStock: product.inStock && product.stockQuantity > 0,
     });
   }
 
@@ -182,15 +319,17 @@ export function calculateCartTotals(
   let promoError: string | null = null;
 
   if (normalizedPromo) {
-    const promo = PROMO_CODES[normalizedPromo];
-    if (!promo) {
+    const coupon = coupons.find((c) => c.code.toUpperCase() === normalizedPromo);
+    if (!coupon || !coupon.isActive) {
       promoError = 'هذا الرمز غير مفعّل حالياً، جرّبي WELCOME10 لخصم 10% بكل محبة.';
-    } else if (promo.minSubtotal && subtotal < promo.minSubtotal) {
-      promoError = `هذا الرمز يعمل للطلبات بقيمة ${formatIQD(promo.minSubtotal)} أو أكثر.`;
+    } else if (coupon.expiresAt && getExpiryStatus(coupon.expiresAt, nowMs).status === 'expired') {
+      promoError = 'عذراً، انتهت صلاحية رمز الخصم هذا.';
+    } else if (coupon.minSubtotal && subtotal < coupon.minSubtotal) {
+      promoError = `هذا الرمز يعمل للطلبات بقيمة ${formatIQD(coupon.minSubtotal)} أو أكثر.`;
     } else if (subtotal > 0) {
-      discount = Math.round(subtotal * promo.discountRate);
-      appliedPromoCode = normalizedPromo;
-      appliedPromoLabel = promo.label;
+      discount = Math.round(subtotal * coupon.discountRate);
+      appliedPromoCode = coupon.code.toUpperCase();
+      appliedPromoLabel = coupon.label;
     }
   }
 
@@ -208,6 +347,35 @@ export function calculateCartTotals(
     deliveryFee: effectiveDelivery,
     total,
   };
+}
+
+export function aggregateCustomersFromOrders(orders: Order[]): CustomerSummary[] {
+  const byPhone = new Map<string, CustomerSummary>();
+  for (const order of orders) {
+    const key = order.customerPhone.replace(/[\s\-()]/g, '');
+    if (!key) continue;
+    const existing = byPhone.get(key);
+    const orderTotal = order.status === 'ملغي' ? 0 : order.total;
+    if (!existing) {
+      byPhone.set(key, {
+        phone: order.customerPhone,
+        name: order.customerName,
+        governorate: order.governorate,
+        ordersCount: 1,
+        totalSpent: orderTotal,
+        lastOrderAt: order.createdAt,
+      });
+    } else {
+      existing.ordersCount += 1;
+      existing.totalSpent += orderTotal;
+      if (order.createdAt > existing.lastOrderAt) {
+        existing.lastOrderAt = order.createdAt;
+        existing.name = order.customerName;
+        existing.governorate = order.governorate;
+      }
+    }
+  }
+  return Array.from(byPhone.values()).sort((a, b) => b.totalSpent - a.totalSpent);
 }
 
 export interface CheckoutFormInput {
@@ -305,4 +473,31 @@ export function buildWhatsAppUrl(whatsappNumber: string, message: string): strin
   const digitsOnly = whatsappNumber.replace(/[^\d]/g, '').slice(0, 15);
   const safePhone = digitsOnly.length >= 10 ? digitsOnly : '9647700000000';
   return `https://wa.me/${safePhone}?text=${encodeURIComponent(message)}`;
+}
+
+export function buildWhatsAppInquiryUrl(
+  whatsappNumber: string,
+  storeName: string,
+  productName?: string,
+  variantLabel?: string
+): string {
+  const safeStore = cleanOrderField(storeName, 80);
+  const msg = productName
+    ? `مرحباً فريق ${safeStore}، أرغب بالاستفسار عن المنتج: ${cleanOrderField(
+        productName,
+        100
+      )}${variantLabel ? ` (${cleanOrderField(variantLabel, 40)})` : ''}. هل يناسب احتياجاتي ومتوفر للتوصيل؟`
+    : `مرحباً فريق ${safeStore}، أود الاستفسار عن منتجات أورا أو متابعة طلبي.`;
+  return buildWhatsAppUrl(whatsappNumber, msg);
+}
+
+export function buildWhatsAppOrderTrackUrl(
+  whatsappNumber: string,
+  storeName: string,
+  orderId: string
+): string {
+  const safeStore = cleanOrderField(storeName, 80);
+  const safeId = cleanOrderField(orderId, 32);
+  const msg = `مرحباً فريق ${safeStore}، أرغب بمتابعة حالة طلبي رقم #${safeId}.`;
+  return buildWhatsAppUrl(whatsappNumber, msg);
 }

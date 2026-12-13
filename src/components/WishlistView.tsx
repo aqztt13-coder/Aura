@@ -1,10 +1,12 @@
 import React from 'react';
 import { Heart, ShoppingBag } from 'lucide-react';
-import { Product } from '../types';
+import { Product, ProductReview } from '../types';
+import { getProductRatingStats } from '../utils/storeLogic';
 import { ProductCard } from './ProductCard';
 
 interface WishlistViewProps {
   products: Product[];
+  reviews: ProductReview[];
   wishlistIds: string[];
   onToggleWishlist: (productId: string) => void;
   onOpenProduct: (product: Product) => void;
@@ -14,6 +16,7 @@ interface WishlistViewProps {
 
 export const WishlistView: React.FC<WishlistViewProps> = ({
   products,
+  reviews,
   wishlistIds,
   onToggleWishlist,
   onOpenProduct,
@@ -57,16 +60,21 @@ export const WishlistView: React.FC<WishlistViewProps> = ({
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-3 xl:grid-cols-4">
-          {wishlistedProducts.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              isWishlisted={true}
-              onToggleWishlist={onToggleWishlist}
-              onOpenProduct={onOpenProduct}
-              onQuickAdd={onQuickAdd}
-            />
-          ))}
+          {wishlistedProducts.map((product) => {
+            const rating = getProductRatingStats(product.id, reviews);
+            return (
+              <ProductCard
+                key={product.id}
+                product={product}
+                isWishlisted={true}
+                ratingAverage={rating.average}
+                ratingCount={rating.count}
+                onToggleWishlist={onToggleWishlist}
+                onOpenProduct={onOpenProduct}
+                onQuickAdd={onQuickAdd}
+              />
+            );
+          })}
         </div>
       )}
     </div>

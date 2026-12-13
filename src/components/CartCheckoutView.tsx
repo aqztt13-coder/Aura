@@ -9,7 +9,7 @@ import {
   Trash2,
   Truck,
 } from 'lucide-react';
-import { CartItem, Order, Product, StoreSettings } from '../types';
+import { CartItem, Order, Product, PromoCoupon, StoreSettings } from '../types';
 import {
   isSafeRenderableImageSrc,
   sanitizeLiveInput,
@@ -18,6 +18,7 @@ import {
 } from '../utils/security';
 import {
   buildWhatsAppOrderMessage,
+  buildWhatsAppOrderTrackUrl,
   buildWhatsAppUrl,
   calculateCartTotals,
   CheckoutValidationErrors,
@@ -28,6 +29,7 @@ import {
 interface CartCheckoutViewProps {
   cart: CartItem[];
   products: Product[];
+  coupons: PromoCoupon[];
   settings: StoreSettings;
   onUpdateQuantity: (productId: string, variantLabel: string, quantity: number) => void;
   onRemoveItem: (productId: string, variantLabel: string) => void;
@@ -38,6 +40,7 @@ interface CartCheckoutViewProps {
 export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({
   cart,
   products,
+  coupons,
   settings,
   onUpdateQuantity,
   onRemoveItem,
@@ -56,10 +59,15 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({
   const [confirmedOrder, setConfirmedOrder] = useState<{
     order: Order;
     whatsappUrl: string;
+    trackUrl: string;
   } | null>(null);
 
   const deliveryFee = settings.deliveryFees[governorate] ?? 5000;
-  const totals = calculateCartTotals(cart, products, appliedPromoInput, deliveryFee);
+  const totals = calculateCartTotals(cart, products, appliedPromoInput, deliveryFee, coupons);
+  const activeCouponHints = coupons
+    .filter((c) => c.isActive)
+    .map((c) => c.code)
+    .slice(0, 3);
 
   const handleApplyPromo = (e: React.FormEvent) => {
     e.preventDefault();
@@ -111,9 +119,14 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({
 
     const message = buildWhatsAppOrderMessage(newOrder, settings.storeName);
     const whatsappUrl = buildWhatsAppUrl(settings.whatsappNumber, message);
+    const trackUrl = buildWhatsAppOrderTrackUrl(
+      settings.whatsappNumber,
+      settings.storeName,
+      newOrder.id
+    );
 
     onCreateOrder(newOrder);
-    setConfirmedOrder({ order: newOrder, whatsappUrl });
+    setConfirmedOrder({ order: newOrder, whatsappUrl, trackUrl });
 
     if (whatsappUrl.startsWith('https://wa.me/')) {
       const anchor = document.createElement('a');
@@ -127,7 +140,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({
   };
 
   if (confirmedOrder) {
-    const { order, whatsappUrl } = confirmedOrder;
+    const { order, whatsappUrl, trackUrl } = confirmedOrder;
     return (
       <div className="mx-auto max-w-2xl py-6">
         <div className="rounded-3xl border border-[#EAE4DC] bg-white p-6 shadow-sm sm:p-9">
@@ -174,7 +187,15 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({
               className="font-label flex flex-1 items-center justify-center gap-2 rounded-2xl bg-[#8B6BB1] px-5 py-3.5 text-sm font-bold text-white transition-all hover:bg-[#74559A] active:scale-[0.98]"
             >
               <MessageCircle className="h-5 w-5" />
-              <span>أرسلي تفاصيل الطلب عبر واتساب</span>
+              <span>أرسلي الطلب عبر واتساب</span>
+            </a>
+            <a
+              href={trackUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-label flex items-center justify-center gap-1.5 rounded-2xl border border-[#EAE4DC] bg-[#F4EFF8] px-4 py-3.5 text-xs font-bold text-[#8B6BB1] transition-colors hover:bg-[#EAE1F3]"
+            >
+              <span>متابعة حالة الطلب</span>
             </a>
             <button
               type="button"
@@ -230,7 +251,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({
           سلة مشترياتكِ وإتمام الطلب
         </h1>
         <p className="mt-1 text-sm text-[#6C5F7A]">
-          لديكِ {totals.itemCount} قطعة في السلة · توصيل مريح والدفع عند الاستلام
+          لديكِ {totals.itemCount} قطعة في السلة · طلب سريع من دون الحاجة للتسجيل · الدفع عند الاستلام
         </p>
       </div>
 
@@ -314,7 +335,12 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({
               className="font-label flex items-center gap-1.5 text-xs font-bold text-[#2D2338]"
             >
               <Tag className="h-4 w-4 text-[#8B6BB1]" />
-              <span>هل لديكِ رمز خصم؟ (جرّبي WELCOME10 أو AURA15)</span>
+              <span>
+                هل لديكِ رمز خصم؟{' '}
+                {activeCouponHints.length > 0
+                  ? `(جرّبي ${activeCouponHints.join(' أو ')})`
+                  : ''}
+              </span>
             </label>
             <div className="mt-3 flex gap-2">
               <input

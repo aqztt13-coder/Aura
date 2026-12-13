@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
-import { Heart, ShoppingBag, Sparkles } from 'lucide-react';
+import { Heart, ShoppingBag, Sparkles, Star } from 'lucide-react';
 import { Product } from '../types';
 import { isSafeRenderableImageSrc } from '../utils/security';
-import { CATEGORY_LABELS, formatIQD } from '../utils/storeLogic';
+import { CATEGORY_LABELS, formatIQD, getDiscountPercent } from '../utils/storeLogic';
 
 interface ProductCardProps {
   product: Product;
   isWishlisted: boolean;
+  ratingAverage?: number;
+  ratingCount?: number;
   onToggleWishlist: (productId: string) => void;
   onOpenProduct: (product: Product) => void;
   onQuickAdd: (product: Product) => void;
@@ -15,6 +17,8 @@ interface ProductCardProps {
 export const ProductCard: React.FC<ProductCardProps> = ({
   product,
   isWishlisted,
+  ratingAverage = 0,
+  ratingCount = 0,
   onToggleWishlist,
   onOpenProduct,
   onQuickAdd,
@@ -22,6 +26,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const [imgError, setImgError] = useState(false);
   const rawImage = product.images[0];
   const primaryImage = rawImage && isSafeRenderableImageSrc(rawImage) ? rawImage : '';
+  const isAvailable = product.inStock && product.stockQuantity > 0;
+  const discountPct = getDiscountPercent(product.price, product.oldPrice);
+  const shadeSwatches = product.variants.filter((v) => v.colorHex).slice(0, 4);
 
   return (
     <article className="group flex flex-col overflow-hidden rounded-3xl border border-[#EAE4DC] bg-white shadow-[0_6px_24px_-12px_rgba(45,35,56,0.09)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_14px_32px_-14px_rgba(139,107,177,0.2)]">
@@ -36,6 +43,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             <img
               src={primaryImage}
               alt={product.name}
+              loading="lazy"
+              decoding="async"
               referrerPolicy="no-referrer"
               onError={() => setImgError(true)}
               className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
@@ -49,6 +58,17 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             </div>
           )}
         </button>
+
+        {/* Subtle discount or new badge (single badge max to keep visual calm) */}
+        {discountPct ? (
+          <span className="font-label absolute top-3 right-3 rounded-xl bg-[#2D2338]/90 px-2.5 py-1 text-[11px] font-bold text-white tabular-nums backdrop-blur-xs">
+            وفّري {discountPct}%
+          </span>
+        ) : product.isNew ? (
+          <span className="font-label absolute top-3 right-3 rounded-xl bg-white/92 px-2.5 py-1 text-[11px] font-bold text-[#8B6BB1] shadow-xs backdrop-blur-xs">
+            وصل حديثاً
+          </span>
+        ) : null}
 
         <button
           type="button"
@@ -74,8 +94,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             <span className="truncate">
               {product.brand} · {CATEGORY_LABELS[product.category]}
             </span>
-            {!product.inStock ? (
+            {!isAvailable ? (
               <span className="shrink-0 font-bold text-rose-700">نفد مؤقتاً</span>
+            ) : ratingCount > 0 ? (
+              <span className="inline-flex shrink-0 items-center gap-0.5 font-bold text-[#2D2338] tabular-nums">
+                <Star className="h-3 w-3 fill-[#8B6BB1] text-[#8B6BB1]" />
+                {ratingAverage}
+              </span>
             ) : product.isBestseller ? (
               <span className="hidden shrink-0 font-bold text-[#8B6BB1] sm:inline">
                 الأكثر طلباً
@@ -90,6 +115,23 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           >
             {product.name}
           </button>
+
+          {/* Shade swatches preview (Sephora / Nice One inspired) */}
+          {shadeSwatches.length > 0 && (
+            <div className="mt-2 flex items-center gap-1.5" aria-label="الدرجات المتوفرة">
+              {shadeSwatches.map((v) => (
+                <span
+                  key={v.label}
+                  title={v.label}
+                  className="h-3.5 w-3.5 rounded-full border border-[#2D2338]/15 shadow-2xs"
+                  style={{ backgroundColor: v.colorHex }}
+                />
+              ))}
+              <span className="font-label text-[11px] text-[#6C5F7A]">
+                {product.variants.length} درجات
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="mt-3.5 flex flex-col gap-2.5 border-t border-[#EAE4DC]/80 pt-3.5 sm:mt-4 sm:flex-row sm:items-center sm:justify-between">
@@ -106,13 +148,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
           <button
             type="button"
-            disabled={!product.inStock}
+            disabled={!isAvailable}
             onClick={() => onQuickAdd(product)}
             aria-label={`إضافة ${product.name} إلى السلة`}
             className="font-label inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-2xl bg-[#F4EFF8] px-3.5 py-2 text-xs font-bold text-[#8B6BB1] transition-all duration-200 hover:bg-[#8B6BB1] hover:text-white active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap shrink-0 sm:w-auto"
           >
             <ShoppingBag className="h-3.5 w-3.5" />
-            <span>{product.inStock ? 'أضيفي للسلة' : 'غير متوفر'}</span>
+            <span>{isAvailable ? 'أضيفي للسلة' : 'غير متوفر'}</span>
           </button>
         </div>
       </div>

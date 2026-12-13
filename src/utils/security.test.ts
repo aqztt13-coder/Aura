@@ -8,7 +8,12 @@ import {
   sanitizePromoCodeInput,
   validateUserImageUrl,
 } from './security';
-import { validateProductsSchema, validateSettingsSchema } from './storage';
+import {
+  validateCouponsSchema,
+  validateProductsSchema,
+  validateReviewsSchema,
+  validateSettingsSchema,
+} from './storage';
 
 test('safeJsonParse strips __proto__, constructor, and prototype keys to prevent prototype pollution', () => {
   const maliciousPayload = '{"name":"test","__proto__":{"polluted":true},"constructor":{"prototype":{"admin":true}}}';
@@ -86,12 +91,16 @@ test('storage schema validators reject tampered or invalid payloads safely', () 
       variants: [{ label: '50 مل', priceDelta: 0 }],
       inStock: true,
       isBestseller: false,
+      stockQuantity: -5,
+      expiryDate: 'not-a-date',
     },
   ];
   const validated = validateProductsSchema(tamperedProducts);
   assert.ok(validated && validated.length === 1);
   assert.deepEqual(validated[0].images, ['https://cdn.example.com/valid.jpg']);
   assert.equal(validated[0].auraTip, 'نصيحة لطيفة');
+  assert.equal(validated[0].stockQuantity, 0);
+  assert.equal(validated[0].expiryDate, undefined);
 
   // Tampered settings with negative fee or invalid phone still sanitize safely
   const settings = validateSettingsSchema({
@@ -102,4 +111,21 @@ test('storage schema validators reject tampered or invalid payloads safely', () 
   assert.ok(settings);
   assert.equal(settings.deliveryFees['البصرة'], 8000);
   assert.ok(settings.deliveryFees['بغداد'] >= 0);
+
+  // Tampered coupons and reviews schemas
+  const validCoupons = validateCouponsSchema([
+    { code: 'save10<script>', discountRate: 0.1, minSubtotal: 0, label: 'خصم', isActive: true },
+    { code: 'X', discountRate: 0.99, minSubtotal: 0, label: 'كود قصير جداً', isActive: true },
+  ]);
+  assert.ok(validCoupons && validCoupons.length === 1);
+  assert.equal(validCoupons[0].code, 'SAVE10SCRIPT');
+  assert.equal(validCoupons[0].discountRate, 0.1);
+
+  const validReviews = validateReviewsSchema([
+    { id: 'r1', productId: 'p1', authorName: 'ليلى', rating: 5, comment: 'ممتاز جداً', createdAt: '2026-01-01T00:00:00Z' },
+    { id: 'r2', productId: 'p1', authorName: 'خطأ', rating: 99, comment: 'تقييم مبالغ', createdAt: '2026-01-01T00:00:00Z' },
+  ]);
+  assert.ok(validReviews && validReviews.length === 2);
+  assert.equal(validReviews[0].rating, 5);
+  assert.equal(validReviews[1].rating, 5); // clamped safely to max 5
 });
