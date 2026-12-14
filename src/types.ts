@@ -1,12 +1,43 @@
-export type CategoryId =
-  | 'all'
+export type BuiltinCategoryId =
   | 'perfumes'
   | 'skincare'
   | 'haircare'
   | 'makeup'
   | 'gifts';
 
-export type ProductCategory = Exclude<CategoryId, 'all'>;
+export type CategoryId = 'all' | string;
+export type ProductCategory = string;
+
+export type CategoryIconName =
+  | 'sparkles'
+  | 'spray'
+  | 'droplets'
+  | 'wind'
+  | 'palette'
+  | 'gift'
+  | 'heart'
+  | 'star';
+
+export interface CategoryRecord {
+  id: string;
+  name: string;
+  subtitle: string;
+  icon: CategoryIconName;
+  parentId?: string;
+  order: number;
+  isVisible: boolean;
+}
+
+export interface BrandRecord {
+  id: string;
+  name: string;
+  tagline: string;
+  specialty: string;
+  logo?: string;
+  order: number;
+  isFeatured: boolean;
+  isVisible: boolean;
+}
 
 export type QuickFilterId = 'all' | 'bestsellers' | 'newest' | 'offers' | 'gifts';
 
@@ -53,6 +84,7 @@ export interface Product {
   name: string;
   brand: string;
   category: ProductCategory;
+  subcategoryId?: string;
   price: number;
   oldPrice?: number;
   images: string[];
@@ -73,6 +105,8 @@ export interface Product {
   isGiftSuitable?: boolean;
 }
 
+export type ReviewStatus = 'approved' | 'pending' | 'hidden';
+
 export interface ProductReview {
   id: string;
   productId: string;
@@ -81,6 +115,9 @@ export interface ProductReview {
   skinOrHairType?: string;
   comment: string;
   createdAt: string;
+  status?: ReviewStatus; // defaults to 'approved' for existing records
+  isVerifiedPurchase?: boolean; // strictly derived from matching a real non-cancelled order
+  verifiedOrderId?: string;
 }
 
 export interface PromoCoupon {
@@ -123,6 +160,8 @@ export interface Order {
   deliveryFee: number;
   total: number;
   status: OrderStatus;
+  stockDeducted?: boolean;
+  stockRestored?: boolean;
 }
 
 export interface CustomerSummary {
@@ -134,10 +173,44 @@ export interface CustomerSummary {
   lastOrderAt: string;
 }
 
+export interface StoreThemeSettings {
+  primaryColor: string;
+  primaryHoverColor: string;
+  secondaryColor: string;
+  backgroundColor: string;
+  accentGoldColor: string;
+}
+
+export interface StoreSocialLinks {
+  instagram?: string;
+  facebook?: string;
+  tiktok?: string;
+  snapchat?: string;
+}
+
+export interface StoreContactInfo {
+  phone?: string;
+  email?: string;
+  city?: string;
+  workingHours?: string;
+}
+
+export interface StoreSeoSettings {
+  homeTitle: string;
+  homeDescription: string;
+}
+
 export interface StoreSettings {
   storeName: string;
+  tagline?: string;
+  logo?: string;
+  favicon?: string;
   whatsappNumber: string;
   deliveryFees: Record<string, number>;
+  theme?: StoreThemeSettings;
+  socialLinks?: StoreSocialLinks;
+  contact?: StoreContactInfo;
+  seo?: StoreSeoSettings;
 }
 
 export interface OfferNotification {
@@ -146,6 +219,64 @@ export interface OfferNotification {
   description: string;
   code?: string;
   dateLabel: string;
+}
+
+export interface HeroBanner {
+  id: string;
+  kicker: string;
+  title: string;
+  subtitle: string;
+  image: string;
+  primaryCtaLabel: string;
+  primaryCtaFilter: QuickFilterId;
+  secondaryCtaLabel: string;
+  secondaryCtaFilter: QuickFilterId;
+  isVisible: boolean;
+  order: number;
+}
+
+export interface PromoBanner {
+  id: string;
+  title: string;
+  subtitle: string;
+  image?: string;
+  ctaLabel: string;
+  targetFilter: QuickFilterId;
+  targetCategory?: CategoryId;
+  isVisible: boolean;
+  order: number;
+}
+
+export interface FeaturedSectionsConfig {
+  showCategories: boolean;
+  showOffersStrip: boolean;
+  showBestSellers: boolean;
+  showBrands: boolean;
+  showCuratedEdits: boolean;
+  showBeautyJournal: boolean;
+  showReviewsSpotlight: boolean;
+  showFullCatalog: boolean;
+}
+
+export interface InfoPageSection {
+  heading: string;
+  body: string;
+}
+
+export interface InfoPageContent {
+  kicker: string;
+  title: string;
+  intro: string;
+  sections: InfoPageSection[];
+}
+
+export type InfoPageId = 'about' | 'shipping' | 'returns' | 'faq' | 'privacy';
+
+export interface SiteContentConfig {
+  heroBanners: HeroBanner[];
+  promoBanners: PromoBanner[];
+  featuredSections: FeaturedSectionsConfig;
+  infoPages: Record<InfoPageId, InfoPageContent>;
 }
 
 export interface EditorialArticle {
@@ -158,7 +289,38 @@ export interface EditorialArticle {
   recommendedProductIds: string[];
 }
 
-export type InfoPageId = 'about' | 'shipping' | 'returns' | 'faq' | 'privacy';
+export interface StoreDataSnapshot {
+  products: Product[];
+  categories: CategoryRecord[];
+  brands: BrandRecord[];
+  orders: Order[];
+  settings: StoreSettings;
+  siteContent: SiteContentConfig;
+  coupons: PromoCoupon[];
+  offers: OfferNotification[];
+  reviews: ProductReview[];
+}
+
+export interface StoreBackupPayload {
+  formatVersion: 1;
+  app: 'AURA';
+  exportedAt: string;
+  data: StoreDataSnapshot;
+}
+
+export interface BackupPreviewSummary {
+  formatVersion: number;
+  exportedAt: string;
+  productsCount: number;
+  categoriesCount: number;
+  brandsCount: number;
+  ordersCount: number;
+  couponsCount: number;
+  offersCount: number;
+  reviewsCount: number;
+  storeName: string;
+  embeddedImagesCount: number;
+}
 
 export type AppView = 'home' | 'explore' | 'wishlist' | 'cart' | 'track-order' | 'admin';
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 interface AuraBrandLogoProps {
   storeName?: string;
@@ -19,6 +19,11 @@ export const AuraBrandLogo: React.FC<AuraBrandLogoProps> = ({
   size = 'md',
 }) => {
   const [logoFailed, setLogoFailed] = useState(false);
+
+  useEffect(() => {
+    setLogoFailed(false);
+  }, [logoSrc]);
+
   const shortArabicName = storeName.split('—')[0]?.trim() || 'أورا';
   const isDark = variant === 'dark';
 

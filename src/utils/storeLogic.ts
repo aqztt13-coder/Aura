@@ -3,9 +3,11 @@ import {
   BeautyConcern,
   CartItem,
   CategoryId,
+  CategoryRecord,
   CustomerSummary,
   Order,
   OrderItemSummary,
+  OrderStatus,
   Product,
   ProductCategory,
   ProductReview,
@@ -15,7 +17,7 @@ import {
   SortOption,
 } from '../types';
 
-export const CATEGORY_LABELS: Record<CategoryId, string> = {
+export const CATEGORY_LABELS: Record<string, string> = {
   all: 'الكل',
   perfumes: 'عطور ناعمة',
   skincare: 'عناية بالبشرة',
@@ -31,6 +33,18 @@ export const PRODUCT_CATEGORIES: { id: ProductCategory; label: string }[] = [
   { id: 'makeup', label: 'مكياج يومي' },
   { id: 'gifts', label: 'مجموعات الدلال والهدايا' },
 ];
+
+export function getCategoryLabel(
+  categoryId: CategoryId,
+  categories?: CategoryRecord[]
+): string {
+  if (categoryId === 'all') return 'الكل';
+  if (categories && categories.length > 0) {
+    const match = categories.find((c) => c.id === categoryId);
+    if (match) return match.name;
+  }
+  return CATEGORY_LABELS[categoryId] ?? categoryId;
+}
 
 export const QUICK_FILTERS: { id: QuickFilterId; label: string }[] = [
   { id: 'all', label: 'الكل' },
@@ -115,11 +129,18 @@ export function getVariantUnitPrice(product: Product, variantLabel: string): num
   return Math.max(0, product.price + delta);
 }
 
+/**
+ * Returns only customer-visible reviews (excluding hidden reviews).
+ */
+export function getVisibleReviews(reviews: ProductReview[]): ProductReview[] {
+  return reviews.filter((r) => r.status !== 'hidden');
+}
+
 export function getProductRatingStats(
   productId: string,
   reviews: ProductReview[]
 ): { average: number; count: number } {
-  const matching = reviews.filter((r) => r.productId === productId);
+  const matching = reviews.filter((r) => r.productId === productId && r.status !== 'hidden');
   if (matching.length === 0) {
     return { average: 0, count: 0 };
   }
@@ -151,6 +172,7 @@ export function getExpiryStatus(
 
 export interface ProductFilterOptions {
   category?: CategoryId;
+  categories?: CategoryRecord[];
   quickFilter?: QuickFilterId;
   searchQuery?: string;
   brand?: string;
@@ -171,6 +193,7 @@ export function filterAndSortProducts(
 ): Product[] {
   const {
     category = 'all',
+    categories,
     quickFilter = 'all',
     searchQuery = '',
     brand = 'all',
@@ -187,9 +210,26 @@ export function filterAndSortProducts(
 
   const normalizedQuery = normalizeArabic(searchQuery);
 
+  // If filtering by a parent category, also include products directly tagged with its child subcategories
+  const matchingCategoryIds = new Set<string>();
+  if (category !== 'all') {
+    matchingCategoryIds.add(category);
+    if (categories) {
+      for (const cat of categories) {
+        if (cat.parentId === category) {
+          matchingCategoryIds.add(cat.id);
+        }
+      }
+    }
+  }
+
   const filtered = products.filter((product) => {
-    if (category !== 'all' && product.category !== category) {
-      return false;
+    if (category !== 'all') {
+      const directMatch = matchingCategoryIds.has(product.category);
+      const subMatch = Boolean(product.subcategoryId && matchingCategoryIds.has(product.subcategoryId));
+      if (!directMatch && !subMatch) {
+        return false;
+      }
     }
     if (brand !== 'all' && product.brand !== brand) {
       return false;
@@ -234,8 +274,12 @@ export function filterAndSortProducts(
       const ingredientsStr = product.keyIngredients
         ? `${product.keyIngredients.first} ${product.keyIngredients.second} ${product.keyIngredients.third}`
         : '';
+      const categoryName = getCategoryLabel(product.category, categories);
+      const subCategoryName = product.subcategoryId
+        ? getCategoryLabel(product.subcategoryId, categories)
+        : '';
       const searchable = normalizeArabic(
-        `${product.name} ${product.brand} ${product.sku ?? ''} ${product.description} ${CATEGORY_LABELS[product.category]} ${notesStr} ${ingredientsStr} ${(product.skinTypes ?? []).join(' ')} ${(product.concerns ?? []).join(' ')}`
+        `${product.name} ${product.brand} ${product.sku ?? ''} ${product.description} ${categoryName} ${subCategoryName} ${notesStr} ${ingredientsStr} ${(product.skinTypes ?? []).join(' ')} ${(product.concerns ?? []).join(' ')}`
       );
       if (!searchable.includes(normalizedQuery)) {
         return false;
@@ -268,7 +312,11 @@ export function filterAndSortProducts(
 }
 
 export interface CartCalculationResult {
-  resolvedItems: (OrderItemSummary & { image: string; inStock: boolean })[];
+  resolvedItems: (OrderItemSummary & {
+    image: string;
+    inStock: boolean;
+    availableStock: number;
+  })[];
   itemCount: number;
   subtotal: number;
   discount: number;
@@ -287,7 +335,11 @@ export function calculateCartTotals(
   coupons: PromoCoupon[] = DEFAULT_COUPONS,
   nowMs: number = Date.now()
 ): CartCalculationResult {
-  const resolvedItems: (OrderItemSummary & { image: string; inStock: boolean })[] = [];
+  const resolvedItems: (OrderItemSummary & {
+    image: string;
+    inStock: boolean;
+    availableStock: number;
+  })[] = [];
   let subtotal = 0;
   let itemCount = 0;
 
@@ -305,6 +357,7 @@ export function calculateCartTotals(
       unitPrice,
       image: product.images[0] ?? '',
       inStock: product.inStock && product.stockQuantity > 0,
+      availableStock: Math.max(0, product.stockQuantity),
     });
   }
 
@@ -349,10 +402,200 @@ export function calculateCartTotals(
   };
 }
 
+/**
+ * Generates a unique, non-repeating order reference ID (e.g. AUR-261214-K7M3P9)
+ * using crypto randomness and verified against existing orders.
+ */
+export function generateUniqueOrderId(existingOrders: Order[], now: Date = new Date()): string {
+  const existingSet = new Set(existingOrders.map((o) => o.id.toUpperCase()));
+  const yy = String(now.getUTCFullYear()).slice(-2);
+  const mm = String(now.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(now.getUTCDate()).padStart(2, '0');
+  const datePart = `${yy}${mm}${dd}`;
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+  const makeRandomCode = (len: number): string => {
+    const bytes = new Uint8Array(len);
+    if (typeof globalThis.crypto !== 'undefined' && globalThis.crypto.getRandomValues) {
+      globalThis.crypto.getRandomValues(bytes);
+    } else {
+      for (let i = 0; i < len; i++) {
+        bytes[i] = Math.floor(Math.random() * 256);
+      }
+    }
+    let out = '';
+    for (let i = 0; i < len; i++) {
+      out += alphabet[bytes[i] % alphabet.length];
+    }
+    return out;
+  };
+
+  for (let attempt = 0; attempt < 25; attempt++) {
+    const candidate = `AUR-${datePart}-${makeRandomCode(6)}`;
+    if (!existingSet.has(candidate)) {
+      return candidate;
+    }
+  }
+
+  return `AUR-${datePart}-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+}
+
+export interface CartStockValidationResult {
+  valid: boolean;
+  errors: string[];
+}
+
+/**
+ * Validates that every product in the cart has sufficient available stock
+ * (aggregating across variants of the same product).
+ */
+export function validateCartStockAvailability(
+  cartItems: CartItem[],
+  products: Product[]
+): CartStockValidationResult {
+  const requestedByProduct = new Map<string, number>();
+  for (const item of cartItems) {
+    if (item.quantity <= 0) continue;
+    requestedByProduct.set(
+      item.productId,
+      (requestedByProduct.get(item.productId) ?? 0) + item.quantity
+    );
+  }
+
+  const errors: string[] = [];
+  for (const [productId, requestedQty] of requestedByProduct.entries()) {
+    const product = products.find((p) => p.id === productId);
+    if (!product) {
+      errors.push('أحد المنتجات في سلتكِ لم يعد متوفراً في المتجر.');
+      continue;
+    }
+    if (!product.inStock || product.stockQuantity <= 0) {
+      errors.push(`المنتج "${product.name}" نفد من المخزون حالياً. يرجى إزالته من السلة.`);
+    } else if (requestedQty > product.stockQuantity) {
+      errors.push(
+        `الكمية المطلوبة من "${product.name}" (${requestedQty}) تتجاوز المتوفر في المخزون (${product.stockQuantity} قطعة فقط).`
+      );
+    }
+  }
+
+  return { valid: errors.length === 0, errors };
+}
+
+/**
+ * Deducts ordered item quantities from inventory safely (clamped >= 0)
+ * and marks the order with stockDeducted=true, stockRestored=false.
+ */
+export function deductStockForOrder(
+  products: Product[],
+  order: Order
+): { updatedProducts: Product[]; orderWithFlags: Order } {
+  const qtyByProduct = new Map<string, number>();
+  for (const item of order.items) {
+    if (!item.productId || item.quantity <= 0) continue;
+    qtyByProduct.set(item.productId, (qtyByProduct.get(item.productId) ?? 0) + item.quantity);
+  }
+
+  const updatedProducts = products.map((product) => {
+    const orderedQty = qtyByProduct.get(product.id);
+    if (!orderedQty) return product;
+    const nextStock = Math.max(0, product.stockQuantity - orderedQty);
+    return {
+      ...product,
+      stockQuantity: nextStock,
+      inStock: nextStock > 0,
+    };
+  });
+
+  const orderWithFlags: Order = {
+    ...order,
+    stockDeducted: true,
+    stockRestored: false,
+  };
+
+  return { updatedProducts, orderWithFlags };
+}
+
+export interface OrderStatusTransitionResult {
+  updatedOrders: Order[];
+  updatedProducts: Product[];
+  stockAction: 'none' | 'restored' | 'rededucted';
+}
+
+/**
+ * Updates order status with idempotent inventory restoration:
+ * - Transitioning to 'ملغي' restores stock ONCE (guarded by `stockRestored` flag).
+ * - Repeatedly selecting 'ملغي' never double-restores stock.
+ * - Re-opening a cancelled order safely re-deducts stock (clamped >= 0).
+ * - Transitions between active statuses leave inventory unchanged.
+ */
+export function applyOrderStatusTransition(
+  orders: Order[],
+  products: Product[],
+  orderId: string,
+  nextStatus: OrderStatus
+): OrderStatusTransitionResult {
+  const target = orders.find((o) => o.id === orderId);
+  if (!target) {
+    return { updatedOrders: orders, updatedProducts: products, stockAction: 'none' };
+  }
+
+  const qtyByProduct = new Map<string, number>();
+  for (const item of target.items) {
+    if (!item.productId || item.quantity <= 0) continue;
+    qtyByProduct.set(item.productId, (qtyByProduct.get(item.productId) ?? 0) + item.quantity);
+  }
+
+  let stockAction: 'none' | 'restored' | 'rededucted' = 'none';
+  let updatedProducts = products;
+  let nextStockRestored = Boolean(target.stockRestored);
+  const wasDeducted = target.stockDeducted !== false;
+
+  if (nextStatus === 'ملغي' && wasDeducted && !nextStockRestored) {
+    updatedProducts = products.map((product) => {
+      const qty = qtyByProduct.get(product.id);
+      if (!qty) return product;
+      const nextStock = Math.max(0, product.stockQuantity + qty);
+      return {
+        ...product,
+        stockQuantity: nextStock,
+        inStock: nextStock > 0,
+      };
+    });
+    nextStockRestored = true;
+    stockAction = 'restored';
+  } else if (nextStatus !== 'ملغي' && target.status === 'ملغي' && nextStockRestored) {
+    updatedProducts = products.map((product) => {
+      const qty = qtyByProduct.get(product.id);
+      if (!qty) return product;
+      const nextStock = Math.max(0, product.stockQuantity - qty);
+      return {
+        ...product,
+        stockQuantity: nextStock,
+        inStock: nextStock > 0,
+      };
+    });
+    nextStockRestored = false;
+    stockAction = 'rededucted';
+  }
+
+  const updatedOrders = orders.map((order) =>
+    order.id === orderId
+      ? {
+          ...order,
+          status: nextStatus,
+          stockDeducted: wasDeducted,
+          stockRestored: nextStockRestored,
+        }
+      : order
+  );
+
+  return { updatedOrders, updatedProducts, stockAction };
+}
+
 export function aggregateCustomersFromOrders(orders: Order[]): CustomerSummary[] {
   const byPhone = new Map<string, CustomerSummary>();
   for (const order of orders) {
-    const key = order.customerPhone.replace(/[\s\-()]/g, '');
+    const key = normalizeIraqiPhone(order.customerPhone) || order.customerPhone.replace(/[\s\-()]/g, '');
     if (!key) continue;
     const existing = byPhone.get(key);
     const orderTotal = order.status === 'ملغي' ? 0 : order.total;
@@ -376,6 +619,42 @@ export function aggregateCustomersFromOrders(orders: Order[]): CustomerSummary[]
     }
   }
   return Array.from(byPhone.values()).sort((a, b) => b.totalSpent - a.totalSpent);
+}
+
+export type ReportDateRangePreset = 'all' | '7d' | '30d' | 'custom';
+
+export function filterOrdersByDateRange(
+  orders: Order[],
+  preset: ReportDateRangePreset,
+  fromDate?: string,
+  toDate?: string,
+  nowMs: number = Date.now()
+): Order[] {
+  if (preset === 'all') return orders;
+
+  if (preset === '7d' || preset === '30d') {
+    const days = preset === '7d' ? 7 : 30;
+    const cutoff = nowMs - days * 24 * 60 * 60 * 1000;
+    return orders.filter((o) => {
+      const ts = Date.parse(o.createdAt);
+      return Number.isFinite(ts) && ts >= cutoff;
+    });
+  }
+
+  const fromMs =
+    fromDate && /^\d{4}-\d{2}-\d{2}$/.test(fromDate)
+      ? Date.parse(`${fromDate}T00:00:00Z`)
+      : null;
+  const toMs =
+    toDate && /^\d{4}-\d{2}-\d{2}$/.test(toDate) ? Date.parse(`${toDate}T23:59:59.999Z`) : null;
+
+  return orders.filter((o) => {
+    const ts = Date.parse(o.createdAt);
+    if (!Number.isFinite(ts)) return false;
+    if (fromMs !== null && ts < fromMs) return false;
+    if (toMs !== null && ts > toMs) return false;
+    return true;
+  });
 }
 
 /**
@@ -423,6 +702,31 @@ export function findVerifiedGuestOrder(
       return orderIdMatch && phoneMatch;
     }) ?? null
   );
+}
+
+/**
+ * Verifies whether a review submission corresponds to a genuine, non-cancelled order
+ * containing the reviewed productId, matching BOTH order ID and phone number.
+ * Prevents fabricated "Verified Purchase" badges.
+ */
+export function verifyReviewPurchase(
+  orders: Order[],
+  productId: string,
+  orderIdInput?: string,
+  phoneInput?: string
+): { verified: boolean; matchedOrderId?: string } {
+  if (!orderIdInput?.trim() || !phoneInput?.trim()) {
+    return { verified: false };
+  }
+  const matched = findVerifiedGuestOrder(orders, orderIdInput, phoneInput);
+  if (!matched || matched.status === 'ملغي') {
+    return { verified: false };
+  }
+  const purchasedProduct = matched.items.some((item) => item.productId === productId);
+  if (!purchasedProduct) {
+    return { verified: false };
+  }
+  return { verified: true, matchedOrderId: matched.id };
 }
 
 export interface CheckoutFormInput {
@@ -484,7 +788,7 @@ export function buildWhatsAppOrderMessage(order: Order, storeName: string): stri
     `مرحباً فريق ${safeStoreName}، أتمنى لكم يوماً هادئاً`,
     `طلب جديد رقم: #${safeOrderId}`,
     ``,
-    `*اختياراتي من أورا:*`,
+    `*اختياراتي:*`,
     itemLines,
     ``,
     `*ملخص الحساب:*`,
@@ -534,7 +838,7 @@ export function buildWhatsAppInquiryUrl(
         productName,
         100
       )}${variantLabel ? ` (${cleanOrderField(variantLabel, 40)})` : ''}. هل يناسب احتياجاتي ومتوفر للتوصيل؟`
-    : `مرحباً فريق ${safeStore}، أود الاستفسار عن منتجات أورا أو متابعة طلبي.`;
+    : `مرحباً فريق ${safeStore}، أود الاستفسار عن المنتجات أو متابعة طلبي.`;
   return buildWhatsAppUrl(whatsappNumber, msg);
 }
 

@@ -10,31 +10,25 @@ import {
   ShoppingBag,
   X,
 } from 'lucide-react';
-import { AppView, CategoryId, InfoPageId } from '../types';
-import { buildWhatsAppInquiryUrl, CATEGORY_LABELS } from '../utils/storeLogic';
+import { AppView, CategoryId, CategoryRecord, InfoPageId } from '../types';
+import { buildWhatsAppInquiryUrl } from '../utils/storeLogic';
 import { AuraBrandLogo } from './AuraBrandLogo';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface SideDrawerProps {
   isOpen: boolean;
   storeName: string;
+  logoSrc?: string;
   whatsappNumber: string;
+  categories: CategoryRecord[];
   onClose: () => void;
   onNavigate: (view: AppView) => void;
   onSelectCategory: (category: CategoryId) => void;
   onOpenInfoPage: (page: InfoPageId) => void;
 }
 
-const QUICK_CATEGORIES: CategoryId[] = [
-  'perfumes',
-  'skincare',
-  'haircare',
-  'makeup',
-  'gifts',
-];
-
 const INFO_LINKS: { id: InfoPageId; label: string }[] = [
-  { id: 'about', label: 'قصة أورا وفلسفتنا' },
+  { id: 'about', label: 'قصتنا وفلسفتنا' },
   { id: 'shipping', label: 'التوصيل لمحافظات العراق' },
   { id: 'returns', label: 'الاستبدال والاسترجاع' },
   { id: 'faq', label: 'الأسئلة الشائعة' },
@@ -43,13 +37,19 @@ const INFO_LINKS: { id: InfoPageId; label: string }[] = [
 export const SideDrawer: React.FC<SideDrawerProps> = ({
   isOpen,
   storeName,
+  logoSrc,
   whatsappNumber,
+  categories,
   onClose,
   onNavigate,
   onSelectCategory,
   onOpenInfoPage,
 }) => {
   if (!isOpen) return null;
+
+  const visibleTopCategories = [...categories]
+    .filter((c) => c.isVisible && !c.parentId)
+    .sort((a, b) => a.order - b.order);
 
   const navigateAndClose = (view: AppView) => {
     onNavigate(view);
@@ -73,7 +73,7 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
     >
       <div className="flex h-full w-[86%] max-w-xs flex-col bg-[#FAF6F2] shadow-2xl">
         <div className="flex items-center justify-between border-b border-[#E9DFD6] bg-[#FFFDFB] px-5 py-4">
-          <AuraBrandLogo storeName={storeName} variant="light" size="sm" />
+          <AuraBrandLogo storeName={storeName} logoSrc={logoSrc} variant="light" size="sm" />
           <button
             type="button"
             onClick={onClose}
@@ -115,17 +115,17 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
 
           <div className="border-t border-[#E9DFD6] pt-5">
             <p className="font-label px-3 text-[11px] font-bold text-[#6F5B61]">
-              أقسام أورا
+              أقسام {storeName}
             </p>
             <div className="mt-2 space-y-1">
-              {QUICK_CATEGORIES.map((cat) => (
+              {visibleTopCategories.map((cat) => (
                 <button
-                  key={cat}
+                  key={cat.id}
                   type="button"
-                  onClick={() => selectCategoryAndClose(cat)}
+                  onClick={() => selectCategoryAndClose(cat.id)}
                   className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold text-[#26171C] transition-colors hover:bg-[#F6EAEB] hover:text-[#5B1B2E]"
                 >
-                  <span>{CATEGORY_LABELS[cat]}</span>
+                  <span>{cat.name}</span>
                 </button>
               ))}
             </div>

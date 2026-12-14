@@ -1,21 +1,15 @@
 import React from 'react';
-import { X } from 'lucide-react';
-import { InfoPageId } from '../types';
+import { Clock, Mail, MapPin, Phone, X } from 'lucide-react';
+import { InfoPageContent, InfoPageId, StoreContactInfo } from '../types';
 
 interface InfoModalProps {
   pageId: InfoPageId | null;
+  infoPages?: Record<InfoPageId, InfoPageContent>;
+  contact?: StoreContactInfo;
   onClose: () => void;
 }
 
-const INFO_CONTENT: Record<
-  InfoPageId,
-  {
-    kicker: string;
-    title: string;
-    intro: string;
-    sections: { heading: string; body: string }[];
-  }
-> = {
+const INFO_CONTENT: Record<InfoPageId, InfoPageContent> = {
   about: {
     kicker: 'THE HOUSE OF AURA',
     title: 'قصة أورا وفلسفة الجمال الهادئ',
@@ -51,8 +45,7 @@ const INFO_CONTENT: Record<
   returns: {
     kicker: 'PEACE OF MIND',
     title: 'سياسة الاستبدال والاسترجاع',
-    intro:
-      'ثقتكِ في كل قطعة تطلبينها من أورا أولوية دائمة لدينا.',
+    intro: 'ثقتكِ في كل قطعة تطلبينها من أورا أولوية دائمة لدينا.',
     sections: [
       {
         heading: 'شروط الاستبدال السريع',
@@ -101,9 +94,18 @@ const INFO_CONTENT: Record<
   },
 };
 
-export const InfoModal: React.FC<InfoModalProps> = ({ pageId, onClose }) => {
+export const InfoModal: React.FC<InfoModalProps> = ({
+  pageId,
+  infoPages,
+  contact,
+  onClose,
+}) => {
   if (!pageId) return null;
-  const content = INFO_CONTENT[pageId];
+  const content = infoPages?.[pageId] ?? INFO_CONTENT[pageId];
+  const hasContactDetails =
+    (pageId === 'about' || pageId === 'shipping') &&
+    contact &&
+    Boolean(contact.phone || contact.email || contact.city || contact.workingHours);
 
   return (
     <div
@@ -138,9 +140,9 @@ export const InfoModal: React.FC<InfoModalProps> = ({ pageId, onClose }) => {
           </p>
 
           <div className="space-y-4">
-            {content.sections.map((section) => (
+            {content.sections.map((section, idx) => (
               <div
-                key={section.heading}
+                key={`${section.heading}-${idx}`}
                 className="rounded-xl border border-[#E9DFD6] bg-[#FAF6F2]/70 p-4"
               >
                 <h3 className="font-heading text-sm font-extrabold text-[#5B1B2E]">
@@ -152,6 +154,40 @@ export const InfoModal: React.FC<InfoModalProps> = ({ pageId, onClose }) => {
               </div>
             ))}
           </div>
+
+          {hasContactDetails && contact && (
+            <div className="rounded-xl border border-[#C6A472]/35 bg-[#F5EEE6]/60 p-4 space-y-2 text-xs text-[#26171C]">
+              <p className="font-heading text-xs font-extrabold text-[#5B1B2E]">
+                بيانات التواصل
+              </p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {contact.phone && (
+                  <p className="flex items-center gap-2 text-[#6F5B61]">
+                    <Phone className="h-3.5 w-3.5 text-[#5B1B2E]" />
+                    <span dir="ltr">{contact.phone}</span>
+                  </p>
+                )}
+                {contact.email && (
+                  <p className="flex items-center gap-2 text-[#6F5B61]">
+                    <Mail className="h-3.5 w-3.5 text-[#5B1B2E]" />
+                    <span dir="ltr">{contact.email}</span>
+                  </p>
+                )}
+                {contact.city && (
+                  <p className="flex items-center gap-2 text-[#6F5B61]">
+                    <MapPin className="h-3.5 w-3.5 text-[#5B1B2E]" />
+                    <span>{contact.city}</span>
+                  </p>
+                )}
+                {contact.workingHours && (
+                  <p className="flex items-center gap-2 text-[#6F5B61]">
+                    <Clock className="h-3.5 w-3.5 text-[#5B1B2E]" />
+                    <span>{contact.workingHours}</span>
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
 
           <div className="pt-2">
             <button

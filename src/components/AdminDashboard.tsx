@@ -1,12 +1,17 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Lock, ShieldAlert } from 'lucide-react';
 import {
+  BrandRecord,
+  CategoryRecord,
   OfferNotification,
   Order,
   OrderStatus,
   Product,
   ProductReview,
   PromoCoupon,
+  ReviewStatus,
+  SiteContentConfig,
+  StoreBackupPayload,
   StoreSettings,
 } from '../types';
 import {
@@ -37,6 +42,9 @@ const LazyAdminPanel = React.lazy(() => import('./AdminPanelContent'));
 
 interface AdminDashboardProps {
   products: Product[];
+  categories: CategoryRecord[];
+  brands: BrandRecord[];
+  siteContent: SiteContentConfig;
   settings: StoreSettings;
   orders: Order[];
   coupons: PromoCoupon[];
@@ -45,16 +53,24 @@ interface AdminDashboardProps {
   adminCredential: StoredAdminCredential | null;
   onSaveCredential: (credential: StoredAdminCredential) => void;
   onSaveProducts: (products: Product[]) => void;
+  onSaveCategories: (categories: CategoryRecord[], updatedProducts?: Product[]) => void;
+  onSaveBrands: (brands: BrandRecord[], updatedProducts?: Product[]) => void;
+  onSaveSiteContent: (content: SiteContentConfig) => void;
   onSaveSettings: (settings: StoreSettings) => void;
   onSaveCoupons: (coupons: PromoCoupon[]) => void;
   onSaveOffers: (offers: OfferNotification[]) => void;
+  onUpdateReviewStatus: (reviewId: string, status: ReviewStatus) => void;
   onDeleteReview: (reviewId: string) => void;
   onUpdateOrderStatus: (orderId: string, status: OrderStatus) => void;
+  onRestoreBackup: (payload: StoreBackupPayload) => void;
   onBackToStore: () => void;
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   products,
+  categories,
+  brands,
+  siteContent,
   settings,
   orders,
   coupons,
@@ -63,11 +79,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   adminCredential,
   onSaveCredential,
   onSaveProducts,
+  onSaveCategories,
+  onSaveBrands,
+  onSaveSiteContent,
   onSaveSettings,
   onSaveCoupons,
   onSaveOffers,
+  onUpdateReviewStatus,
   onDeleteReview,
   onUpdateOrderStatus,
+  onRestoreBackup,
   onBackToStore,
 }) => {
   // Active admin session token is held strictly in JS/React memory (never localStorage/sessionStorage)
@@ -257,6 +278,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       >
         <LazyAdminPanel
           products={products}
+          categories={categories}
+          brands={brands}
+          siteContent={siteContent}
           settings={settings}
           orders={orders}
           coupons={coupons}
@@ -265,11 +289,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           adminCredential={adminCredential}
           onSaveCredential={onSaveCredential}
           onSaveProducts={onSaveProducts}
+          onSaveCategories={onSaveCategories}
+          onSaveBrands={onSaveBrands}
+          onSaveSiteContent={onSaveSiteContent}
           onSaveSettings={onSaveSettings}
           onSaveCoupons={onSaveCoupons}
           onSaveOffers={onSaveOffers}
+          onUpdateReviewStatus={onUpdateReviewStatus}
           onDeleteReview={onDeleteReview}
           onUpdateOrderStatus={onUpdateOrderStatus}
+          onRestoreBackup={onRestoreBackup}
           onLockOut={lockDashboard}
           onBackToStore={onBackToStore}
         />

@@ -1,12 +1,23 @@
 import {
+  DEFAULT_BRANDS,
+  DEFAULT_CATEGORIES,
   DEFAULT_COUPONS,
+  DEFAULT_SITE_CONTENT,
   DEFAULT_STORE_SETTINGS,
+  DEFAULT_THEME,
   SEED_PRODUCTS,
   STORE_NOTIFICATIONS,
 } from '../data/seedProducts';
 import {
   BeautyConcern,
+  BrandRecord,
   CartItem,
+  CategoryIconName,
+  CategoryRecord,
+  FeaturedSectionsConfig,
+  HeroBanner,
+  InfoPageContent,
+  InfoPageId,
   OfferNotification,
   Order,
   OrderStatus,
@@ -14,7 +25,11 @@ import {
   ProductCategory,
   ProductReview,
   ProductVariant,
+  PromoBanner,
   PromoCoupon,
+  QuickFilterId,
+  ReviewStatus,
+  SiteContentConfig,
   SkinHairType,
   StoreSettings,
 } from '../types';
@@ -31,11 +46,16 @@ import {
   sanitizeHexColor,
   sanitizePlainText,
   sanitizePromoCodeInput,
+  sanitizeSafeExternalUrl,
+  sanitizeSlugId,
 } from './security';
 import { BEAUTY_CONCERNS, SKIN_HAIR_TYPES } from './storeLogic';
 
-const STORAGE_KEYS = {
+export const STORAGE_KEYS = {
   products: 'aura_store_products_v3',
+  categories: 'aura_store_categories_v1',
+  brands: 'aura_store_brands_v1',
+  siteContent: 'aura_store_site_content_v1',
   cart: 'aura_store_cart_v2',
   wishlist: 'aura_store_wishlist_v2',
   settings: 'aura_store_settings_v2',
@@ -48,20 +68,34 @@ const STORAGE_KEYS = {
   adminSession: 'lilas_store_admin_session_v2',
 } as const;
 
-const VALID_CATEGORIES = new Set<ProductCategory>([
-  'perfumes',
-  'skincare',
-  'haircare',
-  'makeup',
-  'gifts',
-]);
-
 const VALID_ORDER_STATUSES = new Set<OrderStatus>([
   'قيد الانتظار',
   'تم التجهيز',
   'تم التوصيل',
   'ملغي',
 ]);
+
+const VALID_CATEGORY_ICONS = new Set<CategoryIconName>([
+  'sparkles',
+  'spray',
+  'droplets',
+  'wind',
+  'palette',
+  'gift',
+  'heart',
+  'star',
+]);
+
+const VALID_QUICK_FILTERS = new Set<QuickFilterId>([
+  'all',
+  'bestsellers',
+  'newest',
+  'offers',
+  'gifts',
+]);
+
+const VALID_REVIEW_STATUSES = new Set<ReviewStatus>(['approved', 'pending', 'hidden']);
+const VALID_INFO_PAGE_IDS: InfoPageId[] = ['about', 'shipping', 'returns', 'faq', 'privacy'];
 
 const VALID_SKIN_HAIR_TYPES = new Set<string>(SKIN_HAIR_TYPES);
 const VALID_CONCERNS = new Set<string>(BEAUTY_CONCERNS);
@@ -80,11 +114,13 @@ function readLocalRaw(key: string): unknown {
   }
 }
 
-function writeLocalSafe(key: string, value: unknown): void {
+function writeLocalSafe(key: string, value: unknown): boolean {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
     // Gracefully handle quota or private-mode restrictions
+    return false;
   }
 }
 
@@ -107,6 +143,245 @@ function sanitizeIsoDate(raw: unknown): string | undefined {
   return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : undefined;
 }
 
+export function validateCategoriesSchema(raw: unknown): CategoryRecord[] | null {
+  if (!Array.isArray(raw)) return null;
+  const categories: CategoryRecord[] = [];
+  const seenIds = new Set<string>();
+
+  for (let i = 0; i < raw.length; i++) {
+    const item = raw[i];
+    if (!isRecord(item) || typeof item.id !== 'string' || typeof item.name !== 'string') {
+      continue;
+    }
+    const id = sanitizeSlugId(item.id, 40);
+    const name = sanitizePlainText(item.name, 60);
+    if (!id || id === 'all' || !name || seenIds.has(id)) continue;
+    seenIds.add(id);
+
+    const subtitle =
+      typeof item.subtitle === 'string' ? sanitizePlainText(item.subtitle, 120) : '';
+    const icon: CategoryIconName =
+      typeof item.icon === 'string' && VALID_CATEGORY_ICONS.has(item.icon as CategoryIconName)
+        ? (item.icon as CategoryIconName)
+        : 'sparkles';
+    const parentId =
+      typeof item.parentId === 'string' && sanitizeSlugId(item.parentId, 40)
+        ? sanitizeSlugId(item.parentId, 40)
+        : undefined;
+    const order =
+      typeof item.order === 'number' && Number.isFinite(item.order)
+        ? Math.max(0, Math.min(999, Math.round(item.order)))
+        : i + 1;
+
+    categories.push({
+      id,
+      name,
+      subtitle,
+      icon,
+      parentId: parentId && parentId !== id ? parentId : undefined,
+      order,
+      isVisible: item.isVisible !== false,
+    });
+  }
+
+  return categories.length > 0 ? categories.slice(0, 60) : null;
+}
+
+export function validateBrandsSchema(raw: unknown): BrandRecord[] | null {
+  if (!Array.isArray(raw)) return null;
+  const brands: BrandRecord[] = [];
+  const seenIds = new Set<string>();
+
+  for (let i = 0; i < raw.length; i++) {
+    const item = raw[i];
+    if (!isRecord(item) || typeof item.id !== 'string' || typeof item.name !== 'string') {
+      continue;
+    }
+    const id = sanitizeSlugId(item.id, 40);
+    const name = sanitizePlainText(item.name, 60);
+    if (!id || !name || seenIds.has(id)) continue;
+    seenIds.add(id);
+
+    const tagline =
+      typeof item.tagline === 'string' ? sanitizePlainText(item.tagline, 100) : '';
+    const specialty =
+      typeof item.specialty === 'string' ? sanitizePlainText(item.specialty, 60) : '';
+    const logo =
+      typeof item.logo === 'string' && isSafeRenderableImageSrc(item.logo)
+        ? item.logo.trim()
+        : undefined;
+    const order =
+      typeof item.order === 'number' && Number.isFinite(item.order)
+        ? Math.max(0, Math.min(999, Math.round(item.order)))
+        : i + 1;
+
+    brands.push({
+      id,
+      name,
+      tagline,
+      specialty,
+      logo,
+      order,
+      isFeatured: item.isFeatured !== false,
+      isVisible: item.isVisible !== false,
+    });
+  }
+
+  return brands.length > 0 ? brands.slice(0, 60) : null;
+}
+
+export function validateSiteContentSchema(raw: unknown): SiteContentConfig | null {
+  if (!isRecord(raw)) return null;
+
+  const heroBanners: HeroBanner[] = [];
+  if (Array.isArray(raw.heroBanners)) {
+    raw.heroBanners.forEach((item, idx) => {
+      if (!isRecord(item) || typeof item.id !== 'string' || typeof item.title !== 'string') return;
+      const id = sanitizePlainText(item.id, 48);
+      const title = sanitizePlainText(item.title, 120);
+      if (!id || !title) return;
+      const image =
+        typeof item.image === 'string' && isSafeRenderableImageSrc(item.image)
+          ? item.image.trim()
+          : DEFAULT_SITE_CONTENT.heroBanners[0].image;
+      const primaryCtaFilter: QuickFilterId =
+        typeof item.primaryCtaFilter === 'string' &&
+        VALID_QUICK_FILTERS.has(item.primaryCtaFilter as QuickFilterId)
+          ? (item.primaryCtaFilter as QuickFilterId)
+          : 'all';
+      const secondaryCtaFilter: QuickFilterId =
+        typeof item.secondaryCtaFilter === 'string' &&
+        VALID_QUICK_FILTERS.has(item.secondaryCtaFilter as QuickFilterId)
+          ? (item.secondaryCtaFilter as QuickFilterId)
+          : 'bestsellers';
+
+      heroBanners.push({
+        id,
+        kicker:
+          typeof item.kicker === 'string'
+            ? sanitizePlainText(item.kicker, 80)
+            : 'الجمال الفاخر · أورا',
+        title,
+        subtitle:
+          typeof item.subtitle === 'string' ? sanitizePlainText(item.subtitle, 300) : '',
+        image,
+        primaryCtaLabel:
+          typeof item.primaryCtaLabel === 'string' && sanitizePlainText(item.primaryCtaLabel, 40)
+            ? sanitizePlainText(item.primaryCtaLabel, 40)
+            : 'تسوقي الآن',
+        primaryCtaFilter,
+        secondaryCtaLabel:
+          typeof item.secondaryCtaLabel === 'string'
+            ? sanitizePlainText(item.secondaryCtaLabel, 40)
+            : '',
+        secondaryCtaFilter,
+        isVisible: item.isVisible !== false,
+        order:
+          typeof item.order === 'number' && Number.isFinite(item.order)
+            ? Math.max(0, Math.round(item.order))
+            : idx + 1,
+      });
+    });
+  }
+
+  const promoBanners: PromoBanner[] = [];
+  if (Array.isArray(raw.promoBanners)) {
+    raw.promoBanners.forEach((item, idx) => {
+      if (!isRecord(item) || typeof item.id !== 'string' || typeof item.title !== 'string') return;
+      const id = sanitizePlainText(item.id, 48);
+      const title = sanitizePlainText(item.title, 120);
+      if (!id || !title) return;
+      const image =
+        typeof item.image === 'string' && isSafeRenderableImageSrc(item.image)
+          ? item.image.trim()
+          : undefined;
+      const targetFilter: QuickFilterId =
+        typeof item.targetFilter === 'string' &&
+        VALID_QUICK_FILTERS.has(item.targetFilter as QuickFilterId)
+          ? (item.targetFilter as QuickFilterId)
+          : 'offers';
+      const targetCategory =
+        typeof item.targetCategory === 'string' && sanitizeSlugId(item.targetCategory, 40)
+          ? sanitizeSlugId(item.targetCategory, 40)
+          : undefined;
+
+      promoBanners.push({
+        id,
+        title,
+        subtitle:
+          typeof item.subtitle === 'string' ? sanitizePlainText(item.subtitle, 220) : '',
+        image,
+        ctaLabel:
+          typeof item.ctaLabel === 'string' && sanitizePlainText(item.ctaLabel, 40)
+            ? sanitizePlainText(item.ctaLabel, 40)
+            : 'تصفحي العرض',
+        targetFilter,
+        targetCategory,
+        isVisible: item.isVisible !== false,
+        order:
+          typeof item.order === 'number' && Number.isFinite(item.order)
+            ? Math.max(0, Math.round(item.order))
+            : idx + 1,
+      });
+    });
+  }
+
+  const rawFeatured = isRecord(raw.featuredSections) ? raw.featuredSections : {};
+  const featuredSections: FeaturedSectionsConfig = {
+    showCategories: rawFeatured.showCategories !== false,
+    showOffersStrip: rawFeatured.showOffersStrip !== false,
+    showBestSellers: rawFeatured.showBestSellers !== false,
+    showBrands: rawFeatured.showBrands !== false,
+    showCuratedEdits: rawFeatured.showCuratedEdits !== false,
+    showBeautyJournal: rawFeatured.showBeautyJournal !== false,
+    showReviewsSpotlight: rawFeatured.showReviewsSpotlight !== false,
+    showFullCatalog: rawFeatured.showFullCatalog !== false,
+  };
+
+  const infoPages = { ...DEFAULT_SITE_CONTENT.infoPages } as Record<InfoPageId, InfoPageContent>;
+  if (isRecord(raw.infoPages)) {
+    for (const pageId of VALID_INFO_PAGE_IDS) {
+      const candidate = raw.infoPages[pageId];
+      if (!isRecord(candidate)) continue;
+      const fallback = DEFAULT_SITE_CONTENT.infoPages[pageId];
+      const sections = Array.isArray(candidate.sections)
+        ? candidate.sections
+            .filter((s): s is Record<string, unknown> => isRecord(s))
+            .map((s) => ({
+              heading:
+                typeof s.heading === 'string' ? sanitizePlainText(s.heading, 120) : '',
+              body: typeof s.body === 'string' ? sanitizePlainText(s.body, 800) : '',
+            }))
+            .filter((s) => s.heading.length > 0 && s.body.length > 0)
+            .slice(0, 12)
+        : fallback.sections;
+
+      infoPages[pageId] = {
+        kicker:
+          typeof candidate.kicker === 'string' && sanitizePlainText(candidate.kicker, 60)
+            ? sanitizePlainText(candidate.kicker, 60)
+            : fallback.kicker,
+        title:
+          typeof candidate.title === 'string' && sanitizePlainText(candidate.title, 120)
+            ? sanitizePlainText(candidate.title, 120)
+            : fallback.title,
+        intro:
+          typeof candidate.intro === 'string' && sanitizePlainText(candidate.intro, 400)
+            ? sanitizePlainText(candidate.intro, 400)
+            : fallback.intro,
+        sections: sections.length > 0 ? sections : fallback.sections,
+      };
+    }
+  }
+
+  return {
+    heroBanners: heroBanners.length > 0 ? heroBanners.slice(0, 8) : DEFAULT_SITE_CONTENT.heroBanners,
+    promoBanners: promoBanners.slice(0, 8),
+    featuredSections,
+    infoPages,
+  };
+}
+
 export function validateProductsSchema(raw: unknown): Product[] | null {
   if (!Array.isArray(raw)) return null;
   const validProducts: Product[] = [];
@@ -123,8 +398,13 @@ export function validateProductsSchema(raw: unknown): Product[] | null {
       continue;
     }
 
-    const category = item.category as ProductCategory;
-    if (!VALID_CATEGORIES.has(category)) continue;
+    const category = sanitizeSlugId(item.category, 40) as ProductCategory;
+    if (!category || category === 'all') continue;
+
+    const subcategoryId =
+      typeof item.subcategoryId === 'string' && sanitizeSlugId(item.subcategoryId, 40)
+        ? sanitizeSlugId(item.subcategoryId, 40)
+        : undefined;
 
     const id = sanitizePlainText(item.id, 64);
     const name = sanitizePlainText(item.name, 100);
@@ -234,6 +514,7 @@ export function validateProductsSchema(raw: unknown): Product[] | null {
       name,
       brand,
       category,
+      subcategoryId,
       price,
       oldPrice,
       images: safeImages.length > 0 ? safeImages : [getStudioArtDataUri('packaging-stone')],
@@ -270,7 +551,9 @@ export function validateCouponsSchema(raw: unknown): PromoCoupon[] | null {
         ? Math.max(0.01, Math.min(0.8, item.discountRate))
         : 0.1;
     const minSubtotal =
-      typeof item.minSubtotal === 'number' && Number.isFinite(item.minSubtotal) && item.minSubtotal > 0
+      typeof item.minSubtotal === 'number' &&
+      Number.isFinite(item.minSubtotal) &&
+      item.minSubtotal > 0
         ? Math.min(50_000_000, Math.round(item.minSubtotal))
         : undefined;
     const label =
@@ -335,6 +618,17 @@ export function validateReviewsSchema(raw: unknown): ProductReview[] {
     const comment = sanitizePlainText(item.comment, 500);
     if (!id || !productId || authorName.length < 2 || comment.length < 3) continue;
     const rating = Math.max(1, Math.min(5, Math.round(item.rating)));
+    const status: ReviewStatus =
+      typeof item.status === 'string' && VALID_REVIEW_STATUSES.has(item.status as ReviewStatus)
+        ? (item.status as ReviewStatus)
+        : 'approved';
+    const verifiedOrderId =
+      typeof item.verifiedOrderId === 'string' && sanitizePlainText(item.verifiedOrderId, 32)
+        ? sanitizePlainText(item.verifiedOrderId, 32)
+        : undefined;
+    // Verified purchase is only valid when tied to a verifiedOrderId
+    const isVerifiedPurchase = Boolean(item.isVerifiedPurchase && verifiedOrderId);
+
     reviews.push({
       id,
       productId,
@@ -349,6 +643,9 @@ export function validateReviewsSchema(raw: unknown): ProductReview[] {
         typeof item.createdAt === 'string'
           ? sanitizePlainText(item.createdAt, 40)
           : new Date().toISOString(),
+      status,
+      isVerifiedPurchase,
+      verifiedOrderId,
     });
   }
   return reviews.slice(0, 500);
@@ -393,6 +690,21 @@ export function validateSettingsSchema(raw: unknown): StoreSettings {
       ? sanitizePlainText(raw.storeName, 80)
       : DEFAULT_STORE_SETTINGS.storeName;
 
+  const tagline =
+    typeof raw.tagline === 'string' && sanitizePlainText(raw.tagline, 260)
+      ? sanitizePlainText(raw.tagline, 260)
+      : DEFAULT_STORE_SETTINGS.tagline;
+
+  const logo =
+    typeof raw.logo === 'string' && isSafeRenderableImageSrc(raw.logo)
+      ? raw.logo.trim()
+      : undefined;
+
+  const favicon =
+    typeof raw.favicon === 'string' && isSafeRenderableImageSrc(raw.favicon)
+      ? raw.favicon.trim()
+      : undefined;
+
   const whatsappDigits =
     typeof raw.whatsappNumber === 'string' ? sanitizeDigitsOnly(raw.whatsappNumber, 15) : '';
   const whatsappNumber =
@@ -401,13 +713,92 @@ export function validateSettingsSchema(raw: unknown): StoreSettings {
   const deliveryFees: Record<string, number> = { ...DEFAULT_STORE_SETTINGS.deliveryFees };
   if (isRecord(raw.deliveryFees)) {
     for (const [gov, fee] of Object.entries(raw.deliveryFees)) {
-      if (gov in DEFAULT_STORE_SETTINGS.deliveryFees && typeof fee === 'number' && Number.isFinite(fee)) {
-        deliveryFees[gov] = Math.max(0, Math.min(500_000, Math.round(fee)));
+      const cleanGov = sanitizePlainText(gov, 40);
+      if (cleanGov && typeof fee === 'number' && Number.isFinite(fee)) {
+        deliveryFees[cleanGov] = Math.max(0, Math.min(500_000, Math.round(fee)));
       }
     }
   }
 
-  return { storeName, whatsappNumber, deliveryFees };
+  const rawTheme = isRecord(raw.theme) ? raw.theme : {};
+  const theme = {
+    primaryColor:
+      (typeof rawTheme.primaryColor === 'string' && sanitizeHexColor(rawTheme.primaryColor)) ||
+      DEFAULT_THEME.primaryColor,
+    primaryHoverColor:
+      (typeof rawTheme.primaryHoverColor === 'string' &&
+        sanitizeHexColor(rawTheme.primaryHoverColor)) ||
+      DEFAULT_THEME.primaryHoverColor,
+    secondaryColor:
+      (typeof rawTheme.secondaryColor === 'string' && sanitizeHexColor(rawTheme.secondaryColor)) ||
+      DEFAULT_THEME.secondaryColor,
+    backgroundColor:
+      (typeof rawTheme.backgroundColor === 'string' &&
+        sanitizeHexColor(rawTheme.backgroundColor)) ||
+      DEFAULT_THEME.backgroundColor,
+    accentGoldColor:
+      (typeof rawTheme.accentGoldColor === 'string' &&
+        sanitizeHexColor(rawTheme.accentGoldColor)) ||
+      DEFAULT_THEME.accentGoldColor,
+  };
+
+  const rawSocial = isRecord(raw.socialLinks) ? raw.socialLinks : {};
+  const socialLinks = {
+    instagram:
+      typeof rawSocial.instagram === 'string' ? sanitizeSafeExternalUrl(rawSocial.instagram) : '',
+    facebook:
+      typeof rawSocial.facebook === 'string' ? sanitizeSafeExternalUrl(rawSocial.facebook) : '',
+    tiktok: typeof rawSocial.tiktok === 'string' ? sanitizeSafeExternalUrl(rawSocial.tiktok) : '',
+    snapchat:
+      typeof rawSocial.snapchat === 'string' ? sanitizeSafeExternalUrl(rawSocial.snapchat) : '',
+  };
+
+  const rawContact = isRecord(raw.contact) ? raw.contact : {};
+  const defaultContact = DEFAULT_STORE_SETTINGS.contact ?? {};
+  const contact = {
+    phone:
+      typeof rawContact.phone === 'string'
+        ? sanitizePlainText(rawContact.phone, 40)
+        : defaultContact.phone,
+    email:
+      typeof rawContact.email === 'string'
+        ? sanitizePlainText(rawContact.email, 100)
+        : defaultContact.email,
+    city:
+      typeof rawContact.city === 'string'
+        ? sanitizePlainText(rawContact.city, 80)
+        : defaultContact.city,
+    workingHours:
+      typeof rawContact.workingHours === 'string'
+        ? sanitizePlainText(rawContact.workingHours, 120)
+        : defaultContact.workingHours,
+  };
+
+  const rawSeo = isRecord(raw.seo) ? raw.seo : {};
+  const defaultSeo = DEFAULT_STORE_SETTINGS.seo!;
+  const seo = {
+    homeTitle:
+      typeof rawSeo.homeTitle === 'string' && sanitizePlainText(rawSeo.homeTitle, 120)
+        ? sanitizePlainText(rawSeo.homeTitle, 120)
+        : defaultSeo.homeTitle,
+    homeDescription:
+      typeof rawSeo.homeDescription === 'string' && sanitizePlainText(rawSeo.homeDescription, 260)
+        ? sanitizePlainText(rawSeo.homeDescription, 260)
+        : defaultSeo.homeDescription,
+  };
+
+  return {
+    storeName,
+    tagline,
+    logo,
+    favicon,
+    whatsappNumber,
+    deliveryFees,
+    theme,
+    socialLinks,
+    contact,
+    seo,
+  };
 }
 
 export function validateOrdersSchema(raw: unknown): Order[] {
@@ -435,9 +826,12 @@ export function validateOrdersSchema(raw: unknown): Order[] {
     const orderItems = item.items
       .filter((entry): entry is Record<string, unknown> => isRecord(entry))
       .map((entry) => ({
-        productId: typeof entry.productId === 'string' ? sanitizePlainText(entry.productId, 64) : '',
-        productName: typeof entry.productName === 'string' ? sanitizePlainText(entry.productName, 100) : '',
-        variantLabel: typeof entry.variantLabel === 'string' ? sanitizePlainText(entry.variantLabel, 40) : '',
+        productId:
+          typeof entry.productId === 'string' ? sanitizePlainText(entry.productId, 64) : '',
+        productName:
+          typeof entry.productName === 'string' ? sanitizePlainText(entry.productName, 100) : '',
+        variantLabel:
+          typeof entry.variantLabel === 'string' ? sanitizePlainText(entry.variantLabel, 40) : '',
         quantity:
           typeof entry.quantity === 'number' && Number.isInteger(entry.quantity)
             ? Math.max(1, Math.min(99, entry.quantity))
@@ -471,7 +865,8 @@ export function validateOrdersSchema(raw: unknown): Order[] {
         typeof item.discount === 'number' && Number.isFinite(item.discount)
           ? Math.max(0, Math.round(item.discount))
           : 0,
-      promoCode: typeof item.promoCode === 'string' ? sanitizePlainText(item.promoCode, 24) : undefined,
+      promoCode:
+        typeof item.promoCode === 'string' ? sanitizePlainText(item.promoCode, 24) : undefined,
       deliveryFee:
         typeof item.deliveryFee === 'number' && Number.isFinite(item.deliveryFee)
           ? Math.max(0, Math.round(item.deliveryFee))
@@ -481,6 +876,11 @@ export function validateOrdersSchema(raw: unknown): Order[] {
           ? Math.max(0, Math.round(item.total))
           : 0,
       status,
+      stockDeducted: typeof item.stockDeducted === 'boolean' ? item.stockDeducted : true,
+      stockRestored:
+        typeof item.stockRestored === 'boolean'
+          ? item.stockRestored
+          : status === 'ملغي',
     });
   }
 
@@ -534,6 +934,42 @@ export function loadProducts(): Product[] {
 
 export function saveProducts(products: Product[]): void {
   writeLocalSafe(STORAGE_KEYS.products, products);
+}
+
+export function loadCategories(): CategoryRecord[] {
+  const parsed = readLocalRaw(STORAGE_KEYS.categories);
+  const validated = validateCategoriesSchema(parsed);
+  if (validated) return validated;
+  writeLocalSafe(STORAGE_KEYS.categories, DEFAULT_CATEGORIES);
+  return DEFAULT_CATEGORIES;
+}
+
+export function saveCategories(categories: CategoryRecord[]): void {
+  writeLocalSafe(STORAGE_KEYS.categories, categories);
+}
+
+export function loadBrands(): BrandRecord[] {
+  const parsed = readLocalRaw(STORAGE_KEYS.brands);
+  const validated = validateBrandsSchema(parsed);
+  if (validated) return validated;
+  writeLocalSafe(STORAGE_KEYS.brands, DEFAULT_BRANDS);
+  return DEFAULT_BRANDS;
+}
+
+export function saveBrands(brands: BrandRecord[]): void {
+  writeLocalSafe(STORAGE_KEYS.brands, brands);
+}
+
+export function loadSiteContent(): SiteContentConfig {
+  const parsed = readLocalRaw(STORAGE_KEYS.siteContent);
+  const validated = validateSiteContentSchema(parsed);
+  if (validated) return validated;
+  writeLocalSafe(STORAGE_KEYS.siteContent, DEFAULT_SITE_CONTENT);
+  return DEFAULT_SITE_CONTENT;
+}
+
+export function saveSiteContent(content: SiteContentConfig): void {
+  writeLocalSafe(STORAGE_KEYS.siteContent, content);
 }
 
 export function loadCoupons(): PromoCoupon[] {
@@ -635,7 +1071,7 @@ const LEGACY_CUSTOMER_PROFILE_KEY = 'aura_customer_profile_v1';
 
 /**
  * Removes any legacy browser-only customer profile preference without touching
- * historical orders (aura_orders_v1) or any store/admin records.
+ * historical orders or any store/admin records.
  */
 export function clearLegacyCustomerProfile(): void {
   try {

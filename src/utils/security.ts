@@ -64,6 +64,35 @@ export function sanitizeDigitsOnly(input: string, maxLength = 15): string {
 }
 
 /**
+ * Normalizes category/brand/banner slug identifiers safely.
+ */
+export function sanitizeSlugId(input: string, maxLength = 40): string {
+  return input
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, maxLength);
+}
+
+/**
+ * Validates optional external HTTPS links (e.g., social media URLs).
+ * Blocks javascript:, data:, http:, and malformed URLs.
+ */
+export function sanitizeSafeExternalUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 500) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return '';
+    return parsed.toString();
+  } catch {
+    return '';
+  }
+}
+
+/**
  * Validates user-entered external or local image URLs.
  * Blocks javascript:, vbscript:, data:image/svg+xml, and SVG URLs to prevent XSS.
  */

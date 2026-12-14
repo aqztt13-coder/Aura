@@ -1,11 +1,12 @@
 import React from 'react';
 import { Heart, ShoppingBag } from 'lucide-react';
-import { Product, ProductReview } from '../types';
+import { CategoryRecord, Product, ProductReview } from '../types';
 import { getProductRatingStats } from '../utils/storeLogic';
 import { ProductCard } from './ProductCard';
 
 interface WishlistViewProps {
   products: Product[];
+  categories?: CategoryRecord[];
   reviews: ProductReview[];
   wishlistIds: string[];
   onToggleWishlist: (productId: string) => void;
@@ -16,6 +17,7 @@ interface WishlistViewProps {
 
 export const WishlistView: React.FC<WishlistViewProps> = ({
   products,
+  categories,
   reviews,
   wishlistIds,
   onToggleWishlist,
@@ -72,6 +74,7 @@ export const WishlistView: React.FC<WishlistViewProps> = ({
               <ProductCard
                 key={product.id}
                 product={product}
+                categories={categories}
                 isWishlisted={true}
                 ratingAverage={stats.average}
                 ratingCount={stats.count}

@@ -30,12 +30,15 @@ import {
   calculateCartTotals,
   CheckoutValidationErrors,
   formatIQD,
+  generateUniqueOrderId,
+  validateCartStockAvailability,
   validateCheckoutForm,
 } from '../utils/storeLogic';
 
 interface CartCheckoutViewProps {
   cart: CartItem[];
   products: Product[];
+  existingOrders: Order[];
   coupons: PromoCoupon[];
   settings: StoreSettings;
   onUpdateQuantity: (productId: string, variantLabel: string, quantity: number) => void;
@@ -48,6 +51,7 @@ interface CartCheckoutViewProps {
 export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({
   cart,
   products,
+  existingOrders,
   coupons,
   settings,
   onUpdateQuantity,
@@ -69,6 +73,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({
   const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
   const [errors, setErrors] = useState<CheckoutValidationErrors & { area?: string }>({});
+  const [stockErrors, setStockErrors] = useState<string[]>([]);
   const [completedOrder, setCompletedOrder] = useState<{
     order: Order;
     whatsappUrl: string;
@@ -87,6 +92,13 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({
   const handleSubmitOrder = (e: React.FormEvent) => {
     e.preventDefault();
     if (totals.resolvedItems.length === 0) return;
+
+    const stockCheck = validateCartStockAvailability(cart, products);
+    if (!stockCheck.valid) {
+      setStockErrors(stockCheck.errors);
+      return;
+    }
+    setStockErrors([]);
 
     const cleanName = sanitizePlainText(customerName, 80);
     const cleanPhone = sanitizePlainText(customerPhone, 20);
@@ -113,7 +125,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({
     }
 
     setErrors({});
-    const orderId = `AU-${Math.floor(1000 + Math.random() * 9000)}`;
+    const orderId = generateUniqueOrderId(existingOrders);
     const newOrder: Order = {
       id: orderId,
       createdAt: new Date().toISOString(),
@@ -135,14 +147,16 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({
       deliveryFee: totals.deliveryFee,
       total: totals.total,
       status: 'قيد الانتظار',
+      stockDeducted: true,
+      stockRestored: false,
     };
 
     const message = buildWhatsAppOrderMessage(newOrder, settings.storeName);
     const whatsappUrl = buildWhatsAppUrl(settings.whatsappNumber, message);
     const trackUrl = buildWhatsAppOrderTrackUrl(
       settings.whatsappNumber,
-      newOrder.id,
-      settings.storeName
+      settings.storeName,
+      newOrder.id
     );
 
     onCreateOrder(newOrder);
@@ -297,6 +311,13 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({
             const safeImg =
               item.image && isSafeRenderableImageSrc(item.image) ? item.image : '';
             const productObj = products.find((p) => p.id === item.productId);
+            const totalForProductInCart = totals.resolvedItems
+              .filter((r) => r.productId === item.productId)
+              .reduce((sum, r) => sum + r.quantity, 0);
+            const isAtMaxStock =
+              !item.inStock || totalForProductInCart >= item.availableStock;
+            const exceedsStock =
+              !item.inStock || totalForProductInCart > item.availableStock;
             return (
               <div
                 key={`${item.productId}-${item.variantLabel}`}
@@ -330,6 +351,17 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({
                           {item.variantLabel}
                         </span>
                       </p>
+                      {exceedsStock ? (
+                        <p className="mt-1 text-[11px] font-bold text-[#9B2C3E]">
+                          {!item.inStock || item.availableStock <= 0
+                            ? 'نفد هذا المنتج من المخزون — يرجى حذفه لإتمام الطلب.'
+                            : `الكمية المتوفرة حالياً: ${item.availableStock} فقط.`}
+                        </p>
+                      ) : item.availableStock <= 5 ? (
+                        <p className="mt-1 text-[11px] font-semibold text-amber-700">
+                          المتوفر بالمخزون: {item.availableStock} قطع
+                        </p>
+                      ) : null}
                     </div>
 
                     <button
@@ -363,6 +395,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({
                       </span>
                       <button
                         type="button"
+                        disabled={isAtMaxStock}
                         onClick={() =>
                           onUpdateQuantity(
                             item.productId,
@@ -371,7 +404,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({
                           )
                         }
                         aria-label="زيادة الكمية"
-                        className="flex h-8 w-8 items-center justify-center rounded-lg text-[#26171C] hover:bg-[#F6EAEB]"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-[#26171C] hover:bg-[#F6EAEB] disabled:cursor-not-allowed disabled:opacity-35"
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </button>
@@ -605,6 +638,17 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({
                 </span>
               </div>
             </div>
+
+            {stockErrors.length > 0 && (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs font-bold text-[#9B2C3E] space-y-1"
+              >
+                {stockErrors.map((msg, idx) => (
+                  <p key={idx}>• {msg}</p>
+                ))}
+              </div>
+            )}
 
             <button
               type="submit"

@@ -1,15 +1,21 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
   BarChart3,
+  BookOpen,
   Boxes,
-  Check,
+  CheckCircle2,
+  Database,
+  Download,
   Edit3,
-  KeyRound,
+  FolderTree,
+  LayoutTemplate,
   Lock,
   MessageCircle,
   Package,
   Plus,
+  RotateCcw,
+  Search,
   Settings,
   ShieldCheck,
   ShoppingBag,
@@ -21,6 +27,8 @@ import {
 } from 'lucide-react';
 import {
   BeautyConcern,
+  BrandRecord,
+  CategoryRecord,
   OfferNotification,
   Order,
   OrderStatus,
@@ -29,21 +37,17 @@ import {
   ProductReview,
   ProductVariant,
   PromoCoupon,
+  ReviewStatus,
+  SiteContentConfig,
   SkinHairType,
+  StoreBackupPayload,
   StoreSettings,
 } from '../types';
-import {
-  hashPasscode,
-  MAX_PASSCODE_LENGTH,
-  MIN_PASSCODE_LENGTH,
-  StoredAdminCredential,
-  validatePasscodeStrength,
-  verifyPasscode,
-} from '../utils/crypto';
+import { StoredAdminCredential } from '../utils/crypto';
+import { buildOrdersCsv, downloadCsvFile } from '../utils/csvExport';
 import { getStudioArtDataUri } from '../utils/productArt';
 import {
   isSafeRenderableImageSrc,
-  sanitizeDigitsOnly,
   sanitizeHexColor,
   sanitizeLiveInput,
   sanitizePlainText,
@@ -53,20 +57,27 @@ import {
 import {
   BEAUTY_CONCERNS,
   buildWhatsAppUrl,
-  CATEGORY_LABELS,
   formatIQD,
-  PRODUCT_CATEGORIES,
+  getCategoryLabel,
   SKIN_HAIR_TYPES,
 } from '../utils/storeLogic';
+import { AdminBackupTab } from './AdminBackupTab';
+import { AdminCatalogTab } from './AdminCatalogTab';
+import { AdminConfirmModal, AdminGuideModal } from './AdminConfirmModal';
+import { AdminContentTab } from './AdminContentTab';
 import {
   AdminCustomersTab,
   AdminInventoryTab,
   AdminOffersCouponsTab,
   AdminReportsTab,
 } from './AdminOperationsTabs';
+import { AdminSettingsTab } from './AdminSettingsTab';
 
 export interface AdminPanelContentProps {
   products: Product[];
+  categories: CategoryRecord[];
+  brands: BrandRecord[];
+  siteContent: SiteContentConfig;
   settings: StoreSettings;
   orders: Order[];
   coupons: PromoCoupon[];
@@ -75,11 +86,16 @@ export interface AdminPanelContentProps {
   adminCredential: StoredAdminCredential;
   onSaveCredential: (credential: StoredAdminCredential) => void;
   onSaveProducts: (products: Product[]) => void;
+  onSaveCategories: (categories: CategoryRecord[], updatedProducts?: Product[]) => void;
+  onSaveBrands: (brands: BrandRecord[], updatedProducts?: Product[]) => void;
+  onSaveSiteContent: (content: SiteContentConfig) => void;
   onSaveSettings: (settings: StoreSettings) => void;
   onSaveCoupons: (coupons: PromoCoupon[]) => void;
   onSaveOffers: (offers: OfferNotification[]) => void;
+  onUpdateReviewStatus: (reviewId: string, status: ReviewStatus) => void;
   onDeleteReview: (reviewId: string) => void;
   onUpdateOrderStatus: (orderId: string, status: OrderStatus) => void;
+  onRestoreBackup: (payload: StoreBackupPayload) => void;
   onLockOut: () => void;
   onBackToStore: () => void;
 }
@@ -87,11 +103,14 @@ export interface AdminPanelContentProps {
 type AdminTab =
   | 'reports'
   | 'products'
+  | 'catalog'
   | 'inventory'
   | 'orders'
   | 'customers'
+  | 'content'
   | 'offers'
-  | 'settings';
+  | 'settings'
+  | 'backup';
 
 const ORDER_STATUSES: OrderStatus[] = [
   'قيد الانتظار',
@@ -100,13 +119,16 @@ const ORDER_STATUSES: OrderStatus[] = [
   'ملغي',
 ];
 
-function createEmptyProductDraft(): Product {
+function createEmptyProductDraft(
+  defaultCategoryId: string,
+  defaultBrandName: string
+): Product {
   return {
     id: `aura-${Date.now()}`,
     sku: `AU-${Math.floor(100 + Math.random() * 900)}`,
     name: '',
-    brand: 'أورا',
-    category: 'perfumes',
+    brand: defaultBrandName || 'أورا',
+    category: defaultCategoryId || 'perfumes',
     price: 55000,
     images: [getStudioArtDataUri('packaging-stone')],
     description: '',
@@ -137,6 +159,9 @@ function createEmptyProductDraft(): Product {
 
 const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
   products,
+  categories,
+  brands,
+  siteContent,
   settings,
   orders,
   coupons,
@@ -145,17 +170,33 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
   adminCredential,
   onSaveCredential,
   onSaveProducts,
+  onSaveCategories,
+  onSaveBrands,
+  onSaveSiteContent,
   onSaveSettings,
   onSaveCoupons,
   onSaveOffers,
+  onUpdateReviewStatus,
   onDeleteReview,
   onUpdateOrderStatus,
+  onRestoreBackup,
   onLockOut,
   onBackToStore,
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>('reports');
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  // Product list filters & deletion confirmation
+  const [productSearch, setProductSearch] = useState('');
+  const [productCatFilter, setProductCatFilter] = useState<string>('all');
+  const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
+
+  // Orders search & filter
   const [orderSearch, setOrderSearch] = useState('');
   const [orderStatusFilter, setOrderStatusFilter] = useState<OrderStatus | 'all'>('all');
+
+  // Product modal draft state
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [isCreatingNew, setIsCreatingNew] = useState(false);
   const [imageUrlInput, setImageUrlInput] = useState('');
@@ -167,23 +208,46 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
   const [variantColorInput, setVariantColorInput] = useState('');
   const [variantDeltaInput, setVariantDeltaInput] = useState('0');
 
-  // Settings local draft
-  const [settingsDraft, setSettingsDraft] = useState<StoreSettings>(settings);
-  const [settingsError, setSettingsError] = useState<string | null>(null);
-  const [settingsSavedMsg, setSettingsSavedMsg] = useState(false);
+  const notify = (msg: string) => {
+    setToastMsg(msg);
+    window.setTimeout(() => {
+      setToastMsg((prev) => (prev === msg ? null : prev));
+    }, 3500);
+  };
 
-  // Change Passcode fields (requires current passcode re-verification)
-  const [currentPasscode, setCurrentPasscode] = useState('');
-  const [newPasscode, setNewPasscode] = useState('');
-  const [newPasscodeConfirm, setNewPasscodeConfirm] = useState('');
-  const [isUpdatingPasscode, setIsUpdatingPasscode] = useState(false);
-  const [changePasscodeMsg, setChangePasscodeMsg] = useState<{
-    type: 'ok' | 'err';
-    text: string;
-  } | null>(null);
+  const topCategories = useMemo(
+    () => [...categories].filter((c) => !c.parentId).sort((a, b) => a.order - b.order),
+    [categories]
+  );
+
+  const subcategoriesForEditing = useMemo(() => {
+    if (!editingProduct) return [];
+    return categories
+      .filter((c) => c.parentId === editingProduct.category)
+      .sort((a, b) => a.order - b.order);
+  }, [categories, editingProduct]);
+
+  const sortedBrands = useMemo(
+    () => [...brands].sort((a, b) => a.order - b.order),
+    [brands]
+  );
+
+  const filteredProducts = useMemo(() => {
+    const q = productSearch.trim().toLowerCase();
+    return products.filter((p) => {
+      if (productCatFilter !== 'all' && p.category !== productCatFilter) return false;
+      if (q) {
+        const hay = `${p.name} ${p.brand} ${p.sku ?? ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [products, productSearch, productCatFilter]);
 
   const openCreateModal = () => {
-    setEditingProduct(createEmptyProductDraft());
+    const defaultCat = topCategories[0]?.id ?? categories[0]?.id ?? 'perfumes';
+    const defaultBrand = sortedBrands[0]?.name ?? 'أورا';
+    setEditingProduct(createEmptyProductDraft(defaultCat, defaultBrand));
     setIsCreatingNew(true);
     setProductFormError(null);
     setImageError(null);
@@ -227,8 +291,11 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
     );
   };
 
-  const handleDeleteProduct = (productId: string) => {
-    onSaveProducts(products.filter((p) => p.id !== productId));
+  const handleConfirmDeleteProduct = () => {
+    if (!deletingProduct) return;
+    onSaveProducts(products.filter((p) => p.id !== deletingProduct.id));
+    notify(`تم حذف المنتج "${deletingProduct.name}" بنجاح.`);
+    setDeletingProduct(null);
   };
 
   const handleImageFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -334,7 +401,11 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
       setProductFormError('يرجى إدخال اسم المنتج (حرفان على الأقل).');
       return;
     }
-    if (!Number.isFinite(editingProduct.price) || editingProduct.price < 500 || editingProduct.price > 50_000_000) {
+    if (
+      !Number.isFinite(editingProduct.price) ||
+      editingProduct.price < 500 ||
+      editingProduct.price > 50_000_000
+    ) {
       setProductFormError('يرجى إدخال سعر صحيح بالدينار العراقي.');
       return;
     }
@@ -344,13 +415,14 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
     }
 
     const safeImages = editingProduct.images.filter(isSafeRenderableImageSrc).slice(0, 6);
-
     const safeStock = Math.max(0, Math.min(100_000, Math.round(editingProduct.stockQuantity || 0)));
+
     const sanitized: Product = {
       ...editingProduct,
       sku: sanitizePlainText(editingProduct.sku ?? '', 32) || undefined,
       name: cleanName,
       brand: cleanBrand,
+      subcategoryId: editingProduct.subcategoryId || undefined,
       description: cleanDesc,
       usageMethod: cleanUsage,
       auraTip: cleanTip,
@@ -390,100 +462,29 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
 
     if (isCreatingNew) {
       onSaveProducts([sanitized, ...products]);
+      notify(`تمت إضافة المنتج "${cleanName}" بنجاح.`);
     } else {
       onSaveProducts(products.map((p) => (p.id === sanitized.id ? sanitized : p)));
+      notify(`تم تحديث بيانات المنتج "${cleanName}".`);
     }
     setEditingProduct(null);
     setProductFormError(null);
     setImageError(null);
   };
 
-  const handleSaveSettingsSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setSettingsError(null);
-
-    const cleanName = sanitizePlainText(settingsDraft.storeName, 80);
-    const cleanPhone = sanitizeDigitsOnly(settingsDraft.whatsappNumber, 15);
-
-    if (cleanName.length < 2) {
-      setSettingsError('يرجى إدخال اسم المتجر بشكل صحيح.');
-      return;
-    }
-    if (cleanPhone.length < 10 || cleanPhone.length > 15) {
-      setSettingsError('يرجى إدخال رقم واتساب دولي صحيح (10 إلى 15 رقماً بدون علامة +).');
-      return;
-    }
-
-    const sanitizedFees: Record<string, number> = {};
-    for (const [gov, fee] of Object.entries(settingsDraft.deliveryFees)) {
-      sanitizedFees[gov] = Math.max(0, Math.min(500_000, Math.round(Number(fee) || 0)));
-    }
-
-    const nextSettings: StoreSettings = {
-      storeName: cleanName,
-      whatsappNumber: cleanPhone,
-      deliveryFees: sanitizedFees,
-    };
-
-    onSaveSettings(nextSettings);
-    setSettingsDraft(nextSettings);
-    setSettingsSavedMsg(true);
-    window.setTimeout(() => setSettingsSavedMsg(false), 2200);
-  };
-
-  const handleChangePasscode = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setChangePasscodeMsg(null);
-
-    if (!currentPasscode.trim()) {
-      setChangePasscodeMsg({
-        type: 'err',
-        text: 'يرجى إدخال رمز الدخول الحالي للتحقق أولاً.',
-      });
-      return;
-    }
-
-    setIsUpdatingPasscode(true);
-    try {
-      const currentOk = await verifyPasscode(currentPasscode, adminCredential);
-      if (!currentOk) {
-        setChangePasscodeMsg({
-          type: 'err',
-          text: 'رمز الدخول الحالي غير صحيح.',
-        });
-        return;
-      }
-
-      const strengthErr = validatePasscodeStrength(newPasscode);
-      if (strengthErr) {
-        setChangePasscodeMsg({ type: 'err', text: strengthErr });
-        return;
-      }
-
-      if (newPasscode.trim() !== newPasscodeConfirm.trim()) {
-        setChangePasscodeMsg({ type: 'err', text: 'رمزا الدخول الجديدان غير متطابقين.' });
-        return;
-      }
-
-      if (newPasscode.trim() === currentPasscode.trim()) {
-        setChangePasscodeMsg({
-          type: 'err',
-          text: 'يرجى اختيار رمز جديد يختلف عن الرمز الحالي.',
-        });
-        return;
-      }
-
-      const freshCredential = await hashPasscode(newPasscode);
-      onSaveCredential(freshCredential);
-      setCurrentPasscode('');
-      setNewPasscode('');
-      setNewPasscodeConfirm('');
-      setChangePasscodeMsg({ type: 'ok', text: 'تم تحديث رمز الدخول بنجاح وتشفيره.' });
-      window.setTimeout(() => setChangePasscodeMsg(null), 3000);
-    } finally {
-      setIsUpdatingPasscode(false);
-    }
-  };
+  const navTabs: { id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }[] =
+    [
+      { id: 'reports', label: 'التقارير والتصدير', icon: BarChart3 },
+      { id: 'products', label: `المنتجات (${products.length})`, icon: Package },
+      { id: 'catalog', label: 'الأقسام والماركات', icon: FolderTree },
+      { id: 'inventory', label: 'المخزون والصلاحية', icon: Boxes },
+      { id: 'orders', label: `الطلبات (${orders.length})`, icon: ShoppingBag },
+      { id: 'customers', label: 'الزبونات', icon: Users },
+      { id: 'content', label: 'محتوى الموقع', icon: LayoutTemplate },
+      { id: 'offers', label: 'العروض والتقييمات', icon: Tag },
+      { id: 'settings', label: 'تخصيص المتجر', icon: Settings },
+      { id: 'backup', label: 'النسخ الاحتياطي', icon: Database },
+    ];
 
   return (
     <div className="space-y-6 pb-10">
@@ -495,10 +496,18 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
           </h1>
           <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[#6F5B61] sm:text-sm">
             <ShieldCheck className="h-4 w-4 text-[#5B1B2E]" />
-            <span>جلسة محمية · تُقفل تلقائياً بعد 15 دقيقة من عدم النشاط</span>
+            <span>جلسة محمية في الذاكرة فقط · تُقفل تلقائياً بعد 15 دقيقة من عدم النشاط</span>
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setGuideOpen(true)}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E9DFD6] bg-[#FAF6F2] px-3.5 text-xs font-bold text-[#5B1B2E] transition-colors hover:bg-[#F6EAEB]"
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+            <span>دليل المدير</span>
+          </button>
           <button
             type="button"
             onClick={onLockOut}
@@ -518,117 +527,96 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
         </div>
       </div>
 
-      {/* Admin Tabs */}
+      {/* Live Toast Feedback */}
+      {toastMsg && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-900 shadow-xs"
+        >
+          <span className="inline-flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            {toastMsg}
+          </span>
+          <button
+            type="button"
+            onClick={() => setToastMsg(null)}
+            aria-label="إغلاق الإشعار"
+            className="text-emerald-700 hover:text-emerald-900"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Admin Navigation Tabs */}
       <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
-        <button
-          type="button"
-          onClick={() => setActiveTab('reports')}
-          className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
-            activeTab === 'reports'
-              ? 'bg-[#5B1B2E] text-white'
-              : 'bg-[#F6EAEB] text-[#26171C] hover:bg-[#EAE1F3]'
-          }`}
-        >
-          <BarChart3 className="h-4 w-4" />
-          <span>التقارير والملخص</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('products')}
-          className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
-            activeTab === 'products'
-              ? 'bg-[#5B1B2E] text-white'
-              : 'bg-[#F6EAEB] text-[#26171C] hover:bg-[#EAE1F3]'
-          }`}
-        >
-          <Package className="h-4 w-4" />
-          <span>المنتجات ({products.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('inventory')}
-          className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
-            activeTab === 'inventory'
-              ? 'bg-[#5B1B2E] text-white'
-              : 'bg-[#F6EAEB] text-[#26171C] hover:bg-[#EAE1F3]'
-          }`}
-        >
-          <Boxes className="h-4 w-4" />
-          <span>المخزون والصلاحية</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('orders')}
-          className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
-            activeTab === 'orders'
-              ? 'bg-[#5B1B2E] text-white'
-              : 'bg-[#F6EAEB] text-[#26171C] hover:bg-[#EAE1F3]'
-          }`}
-        >
-          <ShoppingBag className="h-4 w-4" />
-          <span>الطلبات ({orders.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('customers')}
-          className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
-            activeTab === 'customers'
-              ? 'bg-[#5B1B2E] text-white'
-              : 'bg-[#F6EAEB] text-[#26171C] hover:bg-[#EAE1F3]'
-          }`}
-        >
-          <Users className="h-4 w-4" />
-          <span>العملاء</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('offers')}
-          className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
-            activeTab === 'offers'
-              ? 'bg-[#5B1B2E] text-white'
-              : 'bg-[#F6EAEB] text-[#26171C] hover:bg-[#EAE1F3]'
-          }`}
-        >
-          <Tag className="h-4 w-4" />
-          <span>العروض والكوبونات</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setSettingsDraft(settings);
-            setSettingsError(null);
-            setActiveTab('settings');
-          }}
-          className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
-            activeTab === 'settings'
-              ? 'bg-[#5B1B2E] text-white'
-              : 'bg-[#F6EAEB] text-[#26171C] hover:bg-[#EAE1F3]'
-          }`}
-        >
-          <Settings className="h-4 w-4" />
-          <span>الإعدادات</span>
-        </button>
+        {navTabs.map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
+                active
+                  ? 'bg-[#5B1B2E] text-white shadow-xs'
+                  : 'bg-[#F6EAEB] text-[#26171C] hover:bg-[#EFE0E3]'
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* TAB: REPORTS */}
+      {/* TAB: REPORTS & EXPORTS */}
       {activeTab === 'reports' && (
-        <AdminReportsTab products={products} orders={orders} reviews={reviews} />
+        <AdminReportsTab
+          products={products}
+          categories={categories}
+          orders={orders}
+          reviews={reviews}
+          onNotify={notify}
+        />
+      )}
+
+      {/* TAB: CATEGORIES & BRANDS */}
+      {activeTab === 'catalog' && (
+        <AdminCatalogTab
+          categories={categories}
+          brands={brands}
+          products={products}
+          onSaveCategories={onSaveCategories}
+          onSaveBrands={onSaveBrands}
+          onNotify={notify}
+        />
       )}
 
       {/* TAB: INVENTORY & EXPIRY */}
       {activeTab === 'inventory' && (
-        <AdminInventoryTab products={products} onSaveProducts={onSaveProducts} />
+        <AdminInventoryTab
+          products={products}
+          categories={categories}
+          onSaveProducts={onSaveProducts}
+          onNotify={notify}
+        />
       )}
 
       {/* TAB: CUSTOMERS */}
       {activeTab === 'customers' && (
-        <AdminCustomersTab orders={orders} storeName={settings.storeName} />
+        <AdminCustomersTab orders={orders} storeName={settings.storeName} onNotify={notify} />
+      )}
+
+      {/* TAB: WEBSITE CMS CONTENT */}
+      {activeTab === 'content' && (
+        <AdminContentTab
+          siteContent={siteContent}
+          categories={categories}
+          onSaveSiteContent={onSaveSiteContent}
+          onNotify={notify}
+        />
       )}
 
       {/* TAB: OFFERS, COUPONS & REVIEWS */}
@@ -640,429 +628,334 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
           products={products}
           onSaveCoupons={onSaveCoupons}
           onSaveOffers={onSaveOffers}
+          onUpdateReviewStatus={onUpdateReviewStatus}
           onDeleteReview={onDeleteReview}
+          onNotify={notify}
         />
       )}
 
-      {/* TAB 1: PRODUCTS CRUD */}
+      {/* TAB: STORE CUSTOMIZATION SETTINGS */}
+      {activeTab === 'settings' && (
+        <AdminSettingsTab
+          settings={settings}
+          adminCredential={adminCredential}
+          onSaveCredential={onSaveCredential}
+          onSaveSettings={onSaveSettings}
+          onNotify={notify}
+        />
+      )}
+
+      {/* TAB: BACKUP & RESTORE */}
+      {activeTab === 'backup' && (
+        <AdminBackupTab
+          snapshot={{
+            products,
+            categories,
+            brands,
+            orders,
+            settings,
+            siteContent,
+            coupons,
+            offers,
+            reviews,
+          }}
+          onRestoreBackup={onRestoreBackup}
+          onNotify={notify}
+        />
+      )}
+
+      {/* TAB: PRODUCTS CRUD */}
       {activeTab === 'products' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-heading text-base font-extrabold text-[#26171C]">
-              قائمة المنتجات ({products.length})
+              قائمة المنتجات ({filteredProducts.length})
             </h2>
-            <button
-              type="button"
-              onClick={openCreateModal}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#5B1B2E] px-4 text-xs font-bold text-white transition-colors hover:bg-[#431220]"
-            >
-              <Plus className="h-4 w-4" />
-              <span>إضافة منتج جديد</span>
-            </button>
-          </div>
-
-          <div className="space-y-3">
-            {products.map((product) => {
-              const safeImg =
-                product.images[0] && isSafeRenderableImageSrc(product.images[0])
-                  ? product.images[0]
-                  : getStudioArtDataUri('packaging-stone');
-              return (
-                <div
-                  key={product.id}
-                  className="flex flex-col gap-4 rounded-2xl border border-[#E9DFD6] bg-white p-4 shadow-[0_6px_22px_-12px_rgba(45,35,56,0.1)] sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="flex items-center gap-3.5">
-                    <img
-                      src={safeImg}
-                      alt={product.name}
-                      referrerPolicy="no-referrer"
-                      className="h-16 w-16 shrink-0 rounded-xl bg-[#F6EAEB] object-cover"
-                    />
-                    <div className="min-w-0">
-                      <p className="font-heading text-sm font-extrabold text-[#26171C] line-clamp-1">
-                        {product.name}
-                      </p>
-                      <p className="mt-0.5 text-xs text-[#6F5B61]">
-                        {product.brand} · {CATEGORY_LABELS[product.category]} ·{' '}
-                        <span className="font-label font-bold text-[#5B1B2E] tabular-nums">
-                          {formatIQD(product.price)}
-                        </span>
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleBestseller(product.id)}
-                      className={`font-label rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors ${
-                        product.isBestseller
-                          ? 'border-[#5B1B2E] bg-[#F6EAEB] text-[#5B1B2E]'
-                          : 'border-[#E9DFD6] bg-white text-[#6F5B61]'
-                      }`}
-                    >
-                      {product.isBestseller ? 'الأكثر طلباً ✓' : 'تمييز كأكثر طلباً'}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleToggleInStock(product.id)}
-                      className={`font-label rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors ${
-                        product.inStock
-                          ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                          : 'border-rose-200 bg-rose-50 text-rose-800'
-                      }`}
-                    >
-                      {product.inStock ? 'متوفر' : 'نفدت الكمية'}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(product)}
-                      aria-label={`تعديل ${product.name}`}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E9DFD6] text-[#26171C] hover:bg-[#F6EAEB]"
-                    >
-                      <Edit3 className="h-4 w-4" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteProduct(product.id)}
-                      aria-label={`حذف ${product.name}`}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg border border-rose-200 text-rose-700 hover:bg-rose-50"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 2: ORDERS LOG */}
-      {activeTab === 'orders' && (() => {
-        const filteredOrders = orders.filter((order) => {
-          if (orderStatusFilter !== 'all' && order.status !== orderStatusFilter) return false;
-          const q = orderSearch.trim().toLowerCase();
-          if (q) {
-            const hay = `${order.id} ${order.customerName} ${order.customerPhone} ${order.governorate}`.toLowerCase();
-            if (!hay.includes(q)) return false;
-          }
-          return true;
-        });
-
-        return (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-heading text-base font-extrabold text-[#26171C]">
-                سجل الطلبات المستلمة ({filteredOrders.length})
-              </h2>
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 right-3 h-3.5 w-3.5 -translate-y-1/2 text-[#6F5B61]" />
                 <input
                   type="search"
-                  maxLength={60}
-                  value={orderSearch}
-                  onChange={(e) => setOrderSearch(sanitizeLiveInput(e.target.value, 60))}
-                  placeholder="بحث برقم الطلب أو الاسم أو الهاتف..."
-                  className="h-9 rounded-xl border border-[#E9DFD6] bg-white px-3 text-xs text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
+                  value={productSearch}
+                  onChange={(e) => setProductSearch(sanitizeLiveInput(e.target.value, 60))}
+                  placeholder="بحث باسم المنتج أو الماركة..."
+                  className="h-10 rounded-xl border border-[#E9DFD6] bg-white pr-8 pl-3 text-xs text-[#26171C]"
                 />
-                <select
-                  value={orderStatusFilter}
-                  onChange={(e) => setOrderStatusFilter(e.target.value as OrderStatus | 'all')}
-                  className="h-9 rounded-xl border border-[#E9DFD6] bg-white px-3 text-xs font-bold text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
-                >
-                  <option value="all">كل الحالات</option>
-                  {ORDER_STATUSES.map((st) => (
-                    <option key={st} value={st}>
-                      {st}
-                    </option>
-                  ))}
-                </select>
               </div>
-            </div>
-
-            {filteredOrders.length === 0 ? (
-              <div className="rounded-2xl border border-[#E9DFD6] bg-[#F6EAEB]/60 p-10 text-center">
-                <p className="font-heading text-sm font-bold text-[#26171C]">لا توجد طلبات مطابقة</p>
-                <p className="mt-1 text-xs text-[#6F5B61]">
-                  ستظهر هنا تلقائياً جميع الطلبات المرسلة عبر سلة التسوق.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {filteredOrders.map((order) => {
-                  const customerDigits = order.customerPhone.replace(/[^\d]/g, '');
-                  const waPhone = customerDigits.startsWith('07')
-                    ? `964${customerDigits.slice(1)}`
-                    : customerDigits;
-                  const followUpUrl = buildWhatsAppUrl(
-                    waPhone,
-                    `مرحباً ${order.customerName}، معكِ فريق ${settings.storeName}. تحديث بخصوص طلبكِ رقم #${order.id}: الحالة الحالية (${order.status}).`
-                  );
-                  return (
-                    <div
-                      key={order.id}
-                      className="rounded-2xl border border-[#E9DFD6] bg-white p-4 shadow-[0_6px_22px_-12px_rgba(45,35,56,0.1)] sm:p-5"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E9DFD6] pb-3">
-                        <div>
-                          <span className="font-label text-sm font-extrabold text-[#5B1B2E] tabular-nums">
-                            #{order.id}
-                          </span>
-                          <span className="mx-2 text-[#6F5B61]">·</span>
-                          <span className="text-sm font-bold text-[#26171C]">
-                            {order.customerName}
-                          </span>
-                          <p className="mt-0.5 text-xs text-[#6F5B61]">
-                            {order.customerPhone} · {order.governorate} — {order.address}
-                          </p>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <span className="font-label text-sm font-extrabold text-[#26171C] tabular-nums">
-                            {formatIQD(order.total)}
-                          </span>
-                          <label className="sr-only" htmlFor={`status-${order.id}`}>
-                            حالة الطلب {order.id}
-                          </label>
-                          <select
-                            id={`status-${order.id}`}
-                            value={order.status}
-                            onChange={(e) =>
-                              onUpdateOrderStatus(order.id, e.target.value as OrderStatus)
-                            }
-                            className="h-9 rounded-xl border border-[#E9DFD6] bg-[#F6EAEB] px-3 text-xs font-bold text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
-                          >
-                            {ORDER_STATUSES.map((st) => (
-                              <option key={st} value={st}>
-                                {st}
-                              </option>
-                            ))}
-                          </select>
-                          <a
-                            href={followUpUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="font-label inline-flex h-9 items-center gap-1 rounded-xl bg-[#26171C] px-3 text-xs font-bold text-white hover:bg-[#413350]"
-                          >
-                            <MessageCircle className="h-3.5 w-3.5" />
-                            <span>واتساب</span>
-                          </a>
-                        </div>
-                      </div>
-
-                      <ul className="mt-3 space-y-1 text-xs text-[#6F5B61]">
-                        {order.items.map((item, idx) => (
-                          <li key={idx}>
-                            • {item.productName} ({item.variantLabel}) × {item.quantity} —{' '}
-                            <span className="font-label font-semibold text-[#26171C] tabular-nums">
-                              {formatIQD(item.unitPrice * item.quantity)}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        );
-      })()}
-
-      {/* TAB 3: STORE SETTINGS & CHANGE PASSCODE */}
-      {activeTab === 'settings' && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <form
-            onSubmit={handleSaveSettingsSubmit}
-            className="space-y-4 rounded-3xl border border-[#E9DFD6] bg-white p-5 shadow-[0_8px_24px_-14px_rgba(45,35,56,0.1)] sm:p-6 lg:col-span-7"
-          >
-            <h2 className="font-heading text-base font-extrabold text-[#26171C]">
-              معلومات المتجر وأجور التوصيل
-            </h2>
-
-            <div>
-              <label htmlFor="setting-store-name" className="block text-xs font-bold text-[#26171C]">
-                اسم المتجر
-              </label>
-              <input
-                id="setting-store-name"
-                type="text"
-                maxLength={80}
-                value={settingsDraft.storeName}
-                onChange={(e) =>
-                  setSettingsDraft({
-                    ...settingsDraft,
-                    storeName: sanitizeLiveInput(e.target.value, 80),
-                  })
-                }
-                className="mt-1.5 h-11 w-full rounded-xl border border-[#E9DFD6] px-3.5 text-sm text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="setting-whatsapp" className="block text-xs font-bold text-[#26171C]">
-                رقم الواتساب لاستلام الطلبات (مع رمز الدولة بدون +)
-              </label>
-              <input
-                id="setting-whatsapp"
-                type="text"
-                dir="ltr"
-                maxLength={15}
-                value={settingsDraft.whatsappNumber}
-                onChange={(e) =>
-                  setSettingsDraft({
-                    ...settingsDraft,
-                    whatsappNumber: sanitizeDigitsOnly(e.target.value, 15),
-                  })
-                }
-                placeholder="9647700000000"
-                className="mt-1.5 h-11 w-full rounded-xl border border-[#E9DFD6] px-3.5 text-right text-sm tabular-nums text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <p className="text-xs font-bold text-[#26171C]">
-                أجور التوصيل حسب المحافظة (د.ع)
-              </p>
-              <div className="mt-2 grid max-h-72 grid-cols-1 gap-2.5 overflow-y-auto pl-1 sm:grid-cols-2">
-                {Object.entries(settingsDraft.deliveryFees).map(([gov, fee]) => (
-                  <div
-                    key={gov}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-[#E9DFD6] bg-[#F6EAEB]/50 px-3 py-2"
-                  >
-                    <label
-                      htmlFor={`fee-${gov}`}
-                      className="text-xs font-bold text-[#26171C]"
-                    >
-                      {gov}
-                    </label>
-                    <input
-                      id={`fee-${gov}`}
-                      type="number"
-                      min={0}
-                      max={500000}
-                      step={500}
-                      value={fee}
-                      onChange={(e) =>
-                        setSettingsDraft({
-                          ...settingsDraft,
-                          deliveryFees: {
-                            ...settingsDraft.deliveryFees,
-                            [gov]: Math.max(0, Math.min(500000, Number(e.target.value) || 0)),
-                          },
-                        })
-                      }
-                      className="h-8 w-24 rounded-lg border border-[#E9DFD6] bg-white px-2 text-left text-xs font-bold tabular-nums text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
-                    />
-                  </div>
+              <select
+                value={productCatFilter}
+                onChange={(e) => setProductCatFilter(e.target.value)}
+                className="h-10 rounded-xl border border-[#E9DFD6] bg-white px-3 text-xs font-bold text-[#26171C]"
+              >
+                <option value="all">كل الأقسام</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
                 ))}
-              </div>
-            </div>
-
-            {settingsError && (
-              <p className="text-xs font-bold text-rose-700">{settingsError}</p>
-            )}
-
-            <div className="flex items-center gap-3 pt-2">
+              </select>
               <button
-                type="submit"
-                className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#5B1B2E] px-6 text-xs font-bold text-white transition-colors hover:bg-[#431220]"
+                type="button"
+                onClick={openCreateModal}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#5B1B2E] px-4 text-xs font-bold text-white transition-colors hover:bg-[#431220]"
               >
-                <Check className="h-4 w-4" />
-                <span>حفظ الإعدادات</span>
+                <Plus className="h-4 w-4" />
+                <span>إضافة منتج جديد</span>
               </button>
-              {settingsSavedMsg && (
-                <span className="text-xs font-bold text-emerald-700">
-                  تم حفظ الإعدادات بنجاح
-                </span>
-              )}
             </div>
-          </form>
+          </div>
 
-          {/* Change Passcode Card (Requires Re-Verification of Current Passcode) */}
-          <form
-            onSubmit={handleChangePasscode}
-            className="h-fit space-y-4 rounded-3xl border border-[#E9DFD6] bg-white p-5 shadow-[0_8px_24px_-14px_rgba(45,35,56,0.1)] sm:p-6 lg:col-span-5"
-          >
-            <div className="flex items-center gap-2">
-              <KeyRound className="h-5 w-5 text-[#5B1B2E]" />
-              <h2 className="font-heading text-base font-extrabold text-[#26171C]">
-                تغيير رمز الدخول السري
-              </h2>
-            </div>
-
-            <div>
-              <label htmlFor="current-passcode" className="block text-xs font-bold text-[#26171C]">
-                رمز الدخول الحالي *
-              </label>
-              <input
-                id="current-passcode"
-                type="password"
-                autoComplete="current-password"
-                maxLength={MAX_PASSCODE_LENGTH}
-                value={currentPasscode}
-                onChange={(e) => setCurrentPasscode(e.target.value)}
-                placeholder="أدخلي الرمز الحالي للتحقق"
-                className="mt-1.5 h-11 w-full rounded-xl border border-[#E9DFD6] px-3.5 text-sm font-bold text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="new-passcode" className="block text-xs font-bold text-[#26171C]">
-                الرمز الجديد ({MIN_PASSCODE_LENGTH} أحرف أو أرقام على الأقل) *
-              </label>
-              <input
-                id="new-passcode"
-                type="password"
-                autoComplete="new-password"
-                maxLength={MAX_PASSCODE_LENGTH}
-                value={newPasscode}
-                onChange={(e) => setNewPasscode(e.target.value)}
-                placeholder="أدخلي الرمز الجديد"
-                className="mt-1.5 h-11 w-full rounded-xl border border-[#E9DFD6] px-3.5 text-sm font-bold text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="new-passcode-confirm" className="block text-xs font-bold text-[#26171C]">
-                تأكيد الرمز الجديد *
-              </label>
-              <input
-                id="new-passcode-confirm"
-                type="password"
-                autoComplete="new-password"
-                maxLength={MAX_PASSCODE_LENGTH}
-                value={newPasscodeConfirm}
-                onChange={(e) => setNewPasscodeConfirm(e.target.value)}
-                placeholder="أعيدي كتابة الرمز الجديد"
-                className="mt-1.5 h-11 w-full rounded-xl border border-[#E9DFD6] px-3.5 text-sm font-bold text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
-              />
-            </div>
-
-            {changePasscodeMsg && (
-              <p
-                className={`text-xs font-bold ${
-                  changePasscodeMsg.type === 'ok' ? 'text-emerald-700' : 'text-rose-700'
-                }`}
-              >
-                {changePasscodeMsg.text}
+          {filteredProducts.length === 0 ? (
+            <div className="rounded-2xl border border-[#E9DFD6] bg-white p-10 text-center">
+              <p className="font-heading text-sm font-bold text-[#26171C]">
+                لا توجد منتجات مطابقة للبحث الحالي
               </p>
-            )}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filteredProducts.map((product) => {
+                const safeImg =
+                  product.images[0] && isSafeRenderableImageSrc(product.images[0])
+                    ? product.images[0]
+                    : getStudioArtDataUri('packaging-stone');
+                return (
+                  <div
+                    key={product.id}
+                    className="flex flex-col gap-4 rounded-2xl border border-[#E9DFD6] bg-white p-4 shadow-[0_6px_22px_-12px_rgba(45,35,56,0.1)] sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <img
+                        src={safeImg}
+                        alt={product.name}
+                        referrerPolicy="no-referrer"
+                        className="h-16 w-16 shrink-0 rounded-xl bg-[#F6EAEB] object-cover"
+                      />
+                      <div className="min-w-0">
+                        <p className="font-heading text-sm font-extrabold text-[#26171C] line-clamp-1">
+                          {product.name}
+                        </p>
+                        <p className="mt-0.5 text-xs text-[#6F5B61]">
+                          {product.brand} · {getCategoryLabel(product.category, categories)} ·{' '}
+                          <span className="font-label font-bold text-[#5B1B2E] tabular-nums">
+                            {formatIQD(product.price)}
+                          </span>{' '}
+                          · المخزون: <strong className="text-[#26171C]">{product.stockQuantity}</strong>
+                        </p>
+                      </div>
+                    </div>
 
-            <button
-              type="submit"
-              disabled={isUpdatingPasscode}
-              className="h-11 w-full rounded-xl bg-[#26171C] text-xs font-bold text-white transition-colors hover:bg-[#413350] disabled:opacity-50"
-            >
-              {isUpdatingPasscode ? 'جارٍ التحديث...' : 'تحديث رمز الدخول'}
-            </button>
-          </form>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleBestseller(product.id)}
+                        className={`font-label rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors ${
+                          product.isBestseller
+                            ? 'border-[#5B1B2E] bg-[#F6EAEB] text-[#5B1B2E]'
+                            : 'border-[#E9DFD6] bg-white text-[#6F5B61]'
+                        }`}
+                      >
+                        {product.isBestseller ? 'الأكثر طلباً ✓' : 'تمييز كأكثر طلباً'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleToggleInStock(product.id)}
+                        className={`font-label rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors ${
+                          product.inStock && product.stockQuantity > 0
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                            : 'border-rose-200 bg-rose-50 text-rose-800'
+                        }`}
+                      >
+                        {product.inStock && product.stockQuantity > 0 ? 'متوفر' : 'نفدت الكمية'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(product)}
+                        aria-label={`تعديل ${product.name}`}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E9DFD6] text-[#26171C] hover:bg-[#F6EAEB]"
+                      >
+                        <Edit3 className="h-4 w-4" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setDeletingProduct(product)}
+                        aria-label={`حذف ${product.name}`}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-rose-200 text-rose-700 hover:bg-rose-50"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
+
+      {/* TAB: ORDERS LOG */}
+      {activeTab === 'orders' &&
+        (() => {
+          const filteredOrders = orders.filter((order) => {
+            if (orderStatusFilter !== 'all' && order.status !== orderStatusFilter) return false;
+            const q = orderSearch.trim().toLowerCase();
+            if (q) {
+              const hay = `${order.id} ${order.customerName} ${order.customerPhone} ${order.governorate}`.toLowerCase();
+              if (!hay.includes(q)) return false;
+            }
+            return true;
+          });
+
+          return (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-heading text-base font-extrabold text-[#26171C]">
+                  سجل الطلبات المستلمة ({filteredOrders.length})
+                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="search"
+                    maxLength={60}
+                    value={orderSearch}
+                    onChange={(e) => setOrderSearch(sanitizeLiveInput(e.target.value, 60))}
+                    placeholder="بحث برقم الطلب أو الاسم أو الهاتف..."
+                    className="h-9 rounded-xl border border-[#E9DFD6] bg-white px-3 text-xs text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
+                  />
+                  <select
+                    value={orderStatusFilter}
+                    onChange={(e) => setOrderStatusFilter(e.target.value as OrderStatus | 'all')}
+                    className="h-9 rounded-xl border border-[#E9DFD6] bg-white px-3 text-xs font-bold text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
+                  >
+                    <option value="all">كل الحالات</option>
+                    {ORDER_STATUSES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const stamp = new Date().toISOString().slice(0, 10);
+                      downloadCsvFile(`aura-orders-${stamp}.csv`, buildOrdersCsv(filteredOrders));
+                      notify('تم تصدير الطلبات المحددة بصيغة CSV.');
+                    }}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E9DFD6] bg-white px-3 text-xs font-bold text-[#26171C] hover:bg-[#F6EAEB]"
+                  >
+                    <Download className="h-3.5 w-3.5 text-[#5B1B2E]" />
+                    تصدير CSV
+                  </button>
+                </div>
+              </div>
+
+              {filteredOrders.length === 0 ? (
+                <div className="rounded-2xl border border-[#E9DFD6] bg-[#F6EAEB]/60 p-10 text-center">
+                  <p className="font-heading text-sm font-bold text-[#26171C]">
+                    لا توجد طلبات مطابقة
+                  </p>
+                  <p className="mt-1 text-xs text-[#6F5B61]">
+                    ستظهر هنا تلقائياً جميع الطلبات المرسلة عبر سلة التسوق.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {filteredOrders.map((order) => {
+                    const customerDigits = order.customerPhone.replace(/[^\d]/g, '');
+                    const waPhone = customerDigits.startsWith('07')
+                      ? `964${customerDigits.slice(1)}`
+                      : customerDigits;
+                    const followUpUrl = buildWhatsAppUrl(
+                      waPhone,
+                      `مرحباً ${order.customerName}، معكِ فريق ${settings.storeName}. تحديث بخصوص طلبكِ رقم #${order.id}: الحالة الحالية (${order.status}).`
+                    );
+                    return (
+                      <div
+                        key={order.id}
+                        className="rounded-2xl border border-[#E9DFD6] bg-white p-4 shadow-[0_6px_22px_-12px_rgba(45,35,56,0.1)] sm:p-5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E9DFD6] pb-3">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-label text-sm font-extrabold text-[#5B1B2E] tabular-nums">
+                                #{order.id}
+                              </span>
+                              <span className="text-sm font-bold text-[#26171C]">
+                                {order.customerName}
+                              </span>
+                              {order.status === 'ملغي' && order.stockRestored && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800 border border-emerald-200">
+                                  <RotateCcw className="h-3 w-3" />
+                                  تم استرجاع المخزون
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-0.5 text-xs text-[#6F5B61]">
+                              {order.customerPhone} · {order.governorate} — {order.address}
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-[#6F5B61]">
+                              {new Date(order.createdAt).toLocaleString('ar-IQ')}
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <span className="font-label text-sm font-extrabold text-[#26171C] tabular-nums">
+                              {formatIQD(order.total)}
+                            </span>
+                            <label className="sr-only" htmlFor={`status-${order.id}`}>
+                              حالة الطلب {order.id}
+                            </label>
+                            <select
+                              id={`status-${order.id}`}
+                              value={order.status}
+                              onChange={(e) => {
+                                const nextStatus = e.target.value as OrderStatus;
+                                onUpdateOrderStatus(order.id, nextStatus);
+                                if (nextStatus === 'ملغي' && !order.stockRestored) {
+                                  notify(`تم إلغاء الطلب #${order.id} واسترجاع الكميات إلى المخزون تلقائياً.`);
+                                } else {
+                                  notify(`تم تحديث حالة الطلب #${order.id} إلى «${nextStatus}».`);
+                                }
+                              }}
+                              className="h-9 rounded-xl border border-[#E9DFD6] bg-[#F6EAEB] px-3 text-xs font-bold text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
+                            >
+                              {ORDER_STATUSES.map((st) => (
+                                <option key={st} value={st}>
+                                  {st}
+                                </option>
+                              ))}
+                            </select>
+                            <a
+                              href={followUpUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-label inline-flex h-9 items-center gap-1 rounded-xl bg-[#26171C] px-3 text-xs font-bold text-white hover:bg-[#413350]"
+                            >
+                              <MessageCircle className="h-3.5 w-3.5" />
+                              <span>واتساب</span>
+                            </a>
+                          </div>
+                        </div>
+
+                        <ul className="mt-3 space-y-1 text-xs text-[#6F5B61]">
+                          {order.items.map((item, idx) => (
+                            <li key={idx}>
+                              • {item.productName} ({item.variantLabel}) × {item.quantity} —{' '}
+                              <span className="font-label font-semibold text-[#26171C] tabular-nums">
+                                {formatIQD(item.unitPrice * item.quantity)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
       {/* PRODUCT ADD/EDIT MODAL */}
       {editingProduct && (
@@ -1115,6 +1008,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                   <input
                     id="prod-brand"
                     type="text"
+                    list="aura-brands-datalist"
                     maxLength={60}
                     value={editingProduct.brand}
                     onChange={(e) =>
@@ -1125,11 +1019,16 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                     }
                     className="mt-1 h-11 w-full rounded-xl border border-[#E9DFD6] px-3 text-sm text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
                   />
+                  <datalist id="aura-brands-datalist">
+                    {sortedBrands.map((b) => (
+                      <option key={b.id} value={b.name} />
+                    ))}
+                  </datalist>
                 </div>
 
                 <div>
                   <label htmlFor="prod-category" className="block text-xs font-bold text-[#26171C]">
-                    الفئة
+                    القسم الرئيسي
                   </label>
                   <select
                     id="prod-category"
@@ -1138,17 +1037,47 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                       setEditingProduct({
                         ...editingProduct,
                         category: e.target.value as ProductCategory,
+                        subcategoryId: undefined,
                       })
                     }
                     className="mt-1 h-11 w-full rounded-xl border border-[#E9DFD6] bg-white px-3 text-sm text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
                   >
-                    {PRODUCT_CATEGORIES.map((c) => (
+                    {(topCategories.length > 0 ? topCategories : categories).map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.label}
+                        {c.name}
                       </option>
                     ))}
                   </select>
                 </div>
+
+                {subcategoriesForEditing.length > 0 && (
+                  <div>
+                    <label
+                      htmlFor="prod-subcategory"
+                      className="block text-xs font-bold text-[#26171C]"
+                    >
+                      القسم الفرعي (اختياري)
+                    </label>
+                    <select
+                      id="prod-subcategory"
+                      value={editingProduct.subcategoryId ?? ''}
+                      onChange={(e) =>
+                        setEditingProduct({
+                          ...editingProduct,
+                          subcategoryId: e.target.value || undefined,
+                        })
+                      }
+                      className="mt-1 h-11 w-full rounded-xl border border-[#E9DFD6] bg-white px-3 text-sm text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
+                    >
+                      <option value="">— بدون قسم فرعي —</option>
+                      {subcategoriesForEditing.map((sub) => (
+                        <option key={sub.id} value={sub.id}>
+                          {sub.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
@@ -1172,7 +1101,10 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                     />
                   </div>
                   <div>
-                    <label htmlFor="prod-old-price" className="block text-xs font-bold text-[#26171C]">
+                    <label
+                      htmlFor="prod-old-price"
+                      className="block text-xs font-bold text-[#26171C]"
+                    >
                       السعر السابق (اختياري)
                     </label>
                     <input
@@ -1194,6 +1126,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                     />
                   </div>
                 </div>
+
                 <div className="grid grid-cols-3 gap-2 sm:col-span-2">
                   <div>
                     <label htmlFor="prod-sku" className="block text-xs font-bold text-[#26171C]">
@@ -1258,7 +1191,9 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
               {/* Skin/Hair Types & Concerns Tags */}
               <div className="space-y-3 rounded-2xl bg-[#F6EAEB]/50 p-4">
                 <div>
-                  <p className="text-xs font-extrabold text-[#26171C]">نوع البشرة أو الشعر المناسب</p>
+                  <p className="text-xs font-extrabold text-[#26171C]">
+                    نوع البشرة أو الشعر المناسب
+                  </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {SKIN_HAIR_TYPES.map((type) => {
                       const active = (editingProduct.skinTypes ?? []).includes(type);
@@ -1335,13 +1270,11 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                 />
               </div>
 
-              {/* Images: Validated JPEG/PNG/WEBP upload (max 2MB) or HTTPS URL */}
+              {/* Images */}
               <div className="space-y-3 rounded-2xl bg-[#F6EAEB]/70 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <span className="text-xs font-extrabold text-[#26171C]">
-                      صور المنتج
-                    </span>
+                    <span className="text-xs font-extrabold text-[#26171C]">صور المنتج</span>
                     <p className="text-[11px] text-[#6F5B61]">
                       JPG / PNG / WEBP فقط · الحد الأقصى 2 ميجابايت
                     </p>
@@ -1379,9 +1312,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                   </button>
                 </div>
 
-                {imageError && (
-                  <p className="text-xs font-bold text-rose-700">{imageError}</p>
-                )}
+                {imageError && <p className="text-xs font-bold text-rose-700">{imageError}</p>}
 
                 <div className="flex flex-wrap gap-2">
                   {editingProduct.images.map((img, idx) => (
@@ -1410,7 +1341,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                 </div>
               </div>
 
-              {/* Variants (Sizes or Shades) */}
+              {/* Variants */}
               <div className="space-y-3 rounded-2xl bg-[#F6EAEB]/70 p-4">
                 <p className="text-xs font-extrabold text-[#26171C]">
                   الأحجام أو الدرجات المتوفرة
@@ -1480,7 +1411,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                 </div>
               </div>
 
-              {/* Fragrance Notes or Key Ingredients */}
+              {/* Notes or Ingredients */}
               <div className="space-y-3 rounded-2xl bg-[#F6EAEB]/70 p-4">
                 <div className="flex items-center gap-3">
                   <span className="text-xs font-extrabold text-[#26171C]">
@@ -1735,6 +1666,17 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
           </div>
         </div>
       )}
+
+      <AdminConfirmModal
+        open={Boolean(deletingProduct)}
+        title="تأكيد حذف المنتج"
+        description={`هل أنتِ متأكدة من حذف المنتج "${deletingProduct?.name ?? ''}" نهائياً من كتالوج المتجر؟ (سجلات الطلبات السابقة ستبقى محفوظة).`}
+        confirmLabel="حذف المنتج"
+        onConfirm={handleConfirmDeleteProduct}
+        onCancel={() => setDeletingProduct(null)}
+      />
+
+      <AdminGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
     </div>
   );
 };

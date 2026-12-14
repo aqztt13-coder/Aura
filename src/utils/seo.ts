@@ -1,7 +1,8 @@
-import { AppView, Product, ProductReview } from '../types';
+import { AppView, Product, ProductReview, StoreSettings } from '../types';
 import { getProductRatingStats } from './storeLogic';
 
 const PRODUCT_JSONLD_ID = 'aura-product-jsonld';
+const DEFAULT_FAVICON_HREF = '/logo.png';
 
 const VIEW_META: Record<AppView, { title: string; description: string }> = {
   home: {
@@ -42,19 +43,28 @@ function setMetaContent(selector: string, content: string): void {
 
 export function syncPageSeo(
   activeView: AppView,
-  storeName: string,
+  settings: StoreSettings,
   selectedProduct: Product | null,
   reviews: ProductReview[]
 ): void {
   if (typeof document === 'undefined') return;
 
+  const storeName = settings.storeName || 'أورا';
+
+  const homeTitle = settings.seo?.homeTitle?.trim() || VIEW_META.home.title.replace('أورا', storeName);
+  const homeDesc = settings.seo?.homeDescription?.trim() || VIEW_META.home.description;
+
   const baseTitle = selectedProduct
     ? `${selectedProduct.name} — ${selectedProduct.brand} | ${storeName}`
-    : VIEW_META[activeView].title.replace('أورا', storeName);
+    : activeView === 'home'
+      ? homeTitle
+      : VIEW_META[activeView].title.replace('أورا', storeName);
 
   const baseDesc = selectedProduct
     ? selectedProduct.description.slice(0, 160)
-    : VIEW_META[activeView].description;
+    : activeView === 'home'
+      ? homeDesc
+      : VIEW_META[activeView].description;
 
   document.title = baseTitle;
   setMetaContent('meta[name="description"]', baseDesc);
@@ -62,6 +72,18 @@ export function syncPageSeo(
   setMetaContent('meta[property="og:description"]', baseDesc);
   setMetaContent('meta[name="twitter:title"]', baseTitle);
   setMetaContent('meta[name="twitter:description"]', baseDesc);
+
+  // Sync dynamic favicon if customized in Admin Settings
+  const faviconHref = settings.favicon?.trim() || DEFAULT_FAVICON_HREF;
+  let iconLink = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+  if (!iconLink) {
+    iconLink = document.createElement('link');
+    iconLink.setAttribute('rel', 'icon');
+    document.head.appendChild(iconLink);
+  }
+  if (iconLink.getAttribute('href') !== faviconHref) {
+    iconLink.setAttribute('href', faviconHref);
+  }
 
   const canonicalUrl = `${window.location.origin}${window.location.pathname}`;
   let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');

@@ -2,20 +2,38 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   aggregateCustomersFromOrders,
+  applyOrderStatusTransition,
   buildWhatsAppInquiryUrl,
   buildWhatsAppOrderMessage,
   buildWhatsAppOrderTrackUrl,
   buildWhatsAppUrl,
   calculateCartTotals,
+  deductStockForOrder,
   filterAndSortProducts,
+  filterOrdersByDateRange,
   findVerifiedGuestOrder,
   formatIQD,
+  generateUniqueOrderId,
   getDiscountPercent,
   getExpiryStatus,
   getProductRatingStats,
+  getVisibleReviews,
   normalizeIraqiPhone,
+  validateCartStockAvailability,
   validateCheckoutForm,
+  verifyReviewPurchase,
 } from './storeLogic';
+import {
+  buildCustomersCsv,
+  buildOrdersCsv,
+  buildProductsCsv,
+  buildSalesReportCsv,
+  formatCsvCell,
+} from './csvExport';
+import {
+  createBackupPayload,
+  validateAndPreviewBackup,
+} from '../data/storeRepository';
 import {
   clearLockoutState,
   createAdminSession,
@@ -30,8 +48,16 @@ import {
   validatePasscodeStrength,
   verifyPasscode,
 } from './crypto';
-import { DEFAULT_COUPONS, SEED_PRODUCTS } from '../data/seedProducts';
-import { Order, ProductReview, PromoCoupon } from '../types';
+import {
+  DEFAULT_BRANDS,
+  DEFAULT_CATEGORIES,
+  DEFAULT_COUPONS,
+  DEFAULT_SITE_CONTENT,
+  DEFAULT_STORE_SETTINGS,
+  STORE_NOTIFICATIONS,
+  SEED_PRODUCTS,
+} from '../data/seedProducts';
+import { Order, Product, ProductReview, PromoCoupon } from '../types';
 
 test('formatIQD formats Iraqi Dinar cleanly', () => {
   assert.equal(formatIQD(92000), '92,000 د.ع');
@@ -348,4 +374,342 @@ test('Guest order tracking verifies BOTH order reference ID and normalized Iraqi
   // Empty phone or empty Order ID MUST be rejected (no order enumeration)
   assert.equal(findVerifiedGuestOrder(sampleOrders, 'AU-4821', ''), null);
   assert.equal(findVerifiedGuestOrder(sampleOrders, '', '07701234567'), null);
+});
+
+test('generateUniqueOrderId produces unique non-repeating IDs across 100 consecutive orders', () => {
+  const existing: Order[] = [];
+  const generated = new Set<string>();
+  for (let i = 0; i < 100; i++) {
+    const id = generateUniqueOrderId(existing);
+    assert.ok(id.startsWith('AUR-'));
+    assert.equal(generated.has(id), false);
+    generated.add(id);
+    existing.push({
+      id,
+      createdAt: new Date().toISOString(),
+      customerName: 'سارة',
+      customerPhone: '07701234567',
+      governorate: 'بغداد',
+      address: 'المنصور',
+      items: [],
+      subtotal: 10000,
+      discount: 0,
+      deliveryFee: 5000,
+      total: 15000,
+      status: 'قيد الانتظار',
+    });
+  }
+  assert.equal(generated.size, 100);
+});
+
+test('validateCartStockAvailability, deductStockForOrder, and idempotent applyOrderStatusTransition keep inventory accurate', () => {
+  const testProducts: Product[] = [
+    {
+      ...SEED_PRODUCTS[0],
+      id: 'prod-stock-1',
+      name: 'عطر اختبار',
+      stockQuantity: 3,
+      inStock: true,
+    },
+    {
+      ...SEED_PRODUCTS[1],
+      id: 'prod-out',
+      name: 'منتج نافذ',
+      stockQuantity: 0,
+      inStock: false,
+    },
+  ];
+
+  // Aggregated across two variants of same product exceeding stock (2 + 2 > 3) must fail
+  const overStockCheck = validateCartStockAvailability(
+    [
+      { productId: 'prod-stock-1', variantLabel: '50 مل', quantity: 2 },
+      { productId: 'prod-stock-1', variantLabel: '100 مل', quantity: 2 },
+    ],
+    testProducts
+  );
+  assert.equal(overStockCheck.valid, false);
+  assert.ok(overStockCheck.errors.length >= 1);
+
+  // Out of stock item must fail
+  const oosCheck = validateCartStockAvailability(
+    [{ productId: 'prod-out', variantLabel: 'القياس القياسي', quantity: 1 }],
+    testProducts
+  );
+  assert.equal(oosCheck.valid, false);
+
+  // Valid cart passes
+  const validCheck = validateCartStockAvailability(
+    [{ productId: 'prod-stock-1', variantLabel: '50 مل', quantity: 2 }],
+    testProducts
+  );
+  assert.equal(validCheck.valid, true);
+
+  const order: Order = {
+    id: 'AUR-261214-TEST01',
+    createdAt: '2026-12-14T10:00:00.000Z',
+    customerName: 'ليلى حسن',
+    customerPhone: '07701112233',
+    governorate: 'بغداد',
+    address: 'المنصور — شارع 14',
+    items: [
+      {
+        productId: 'prod-stock-1',
+        productName: 'عطر اختبار',
+        variantLabel: '50 مل',
+        quantity: 2,
+        unitPrice: 50000,
+      },
+    ],
+    subtotal: 100000,
+    discount: 0,
+    deliveryFee: 5000,
+    total: 105000,
+    status: 'قيد الانتظار',
+  };
+
+  // Deduct stock on order creation (3 - 2 = 1)
+  const { updatedProducts: afterOrderProducts, orderWithFlags } = deductStockForOrder(
+    testProducts,
+    order
+  );
+  assert.equal(afterOrderProducts[0].stockQuantity, 1);
+  assert.equal(afterOrderProducts[0].inStock, true);
+  assert.equal(orderWithFlags.stockDeducted, true);
+  assert.equal(orderWithFlags.stockRestored, false);
+
+  // Cancel order restores stock ONCE (1 + 2 = 3)
+  const cancel1 = applyOrderStatusTransition(
+    [orderWithFlags],
+    afterOrderProducts,
+    orderWithFlags.id,
+    'ملغي'
+  );
+  assert.equal(cancel1.stockAction, 'restored');
+  assert.equal(cancel1.updatedProducts[0].stockQuantity, 3);
+  assert.equal(cancel1.updatedOrders[0].stockRestored, true);
+
+  // Repeatedly setting 'ملغي' MUST NOT double-restore stock
+  const cancel2 = applyOrderStatusTransition(
+    cancel1.updatedOrders,
+    cancel1.updatedProducts,
+    orderWithFlags.id,
+    'ملغي'
+  );
+  assert.equal(cancel2.stockAction, 'none');
+  assert.equal(cancel2.updatedProducts[0].stockQuantity, 3);
+
+  // Reopening cancelled order safely re-deducts stock (3 - 2 = 1)
+  const reopen = applyOrderStatusTransition(
+    cancel2.updatedOrders,
+    cancel2.updatedProducts,
+    orderWithFlags.id,
+    'تم التجهيز'
+  );
+  assert.equal(reopen.stockAction, 'rededucted');
+  assert.equal(reopen.updatedProducts[0].stockQuantity, 1);
+  assert.equal(reopen.updatedOrders[0].stockRestored, false);
+});
+
+test('verifyReviewPurchase strictly validates non-cancelled order + product + phone and hidden reviews are excluded', () => {
+  const orders: Order[] = [
+    {
+      id: 'AUR-261214-ABC123',
+      createdAt: '2026-12-10T10:00:00.000Z',
+      customerName: 'سارة علي',
+      customerPhone: '07701234567',
+      governorate: 'بغداد',
+      address: 'الكرادة',
+      items: [
+        {
+          productId: 'aura-lavender-dew',
+          productName: 'عطر ندى الخزامى',
+          variantLabel: '50 مل',
+          quantity: 1,
+          unitPrice: 92000,
+        },
+      ],
+      subtotal: 92000,
+      discount: 0,
+      deliveryFee: 5000,
+      total: 97000,
+      status: 'تم التوصيل',
+    },
+    {
+      id: 'AUR-261214-CANCEL',
+      createdAt: '2026-12-11T10:00:00.000Z',
+      customerName: 'مريم',
+      customerPhone: '07709998877',
+      governorate: 'بغداد',
+      address: 'المنصور',
+      items: [
+        {
+          productId: 'aura-lavender-dew',
+          productName: 'عطر ندى الخزامى',
+          variantLabel: '50 مل',
+          quantity: 1,
+          unitPrice: 92000,
+        },
+      ],
+      subtotal: 92000,
+      discount: 0,
+      deliveryFee: 5000,
+      total: 97000,
+      status: 'ملغي',
+    },
+  ];
+
+  // Genuine non-cancelled order match
+  const valid = verifyReviewPurchase(orders, 'aura-lavender-dew', 'AUR-261214-ABC123', '+9647701234567');
+  assert.equal(valid.verified, true);
+  assert.equal(valid.matchedOrderId, 'AUR-261214-ABC123');
+
+  // Cancelled order cannot verify a purchase
+  assert.equal(
+    verifyReviewPurchase(orders, 'aura-lavender-dew', 'AUR-261214-CANCEL', '07709998877').verified,
+    false
+  );
+  // Different product not in that order cannot verify
+  assert.equal(
+    verifyReviewPurchase(orders, 'aura-velvet-lip-tint', 'AUR-261214-ABC123', '07701234567').verified,
+    false
+  );
+  // Wrong phone cannot verify
+  assert.equal(
+    verifyReviewPurchase(orders, 'aura-lavender-dew', 'AUR-261214-ABC123', '07801112222').verified,
+    false
+  );
+
+  // Hidden reviews must be excluded from visible reviews and rating stats
+  const moderatedReviews: ProductReview[] = [
+    {
+      id: 'r1',
+      productId: 'aura-lavender-dew',
+      authorName: 'سارة',
+      rating: 5,
+      comment: 'ممتاز',
+      createdAt: '2026-12-12T10:00:00.000Z',
+      status: 'approved',
+      isVerifiedPurchase: true,
+      verifiedOrderId: 'AUR-261214-ABC123',
+    },
+    {
+      id: 'r2',
+      productId: 'aura-lavender-dew',
+      authorName: 'مخفي',
+      rating: 1,
+      comment: 'تقييم مخفي',
+      createdAt: '2026-12-12T11:00:00.000Z',
+      status: 'hidden',
+    },
+  ];
+  assert.equal(getVisibleReviews(moderatedReviews).length, 1);
+  assert.deepEqual(getProductRatingStats('aura-lavender-dew', moderatedReviews), {
+    average: 5,
+    count: 1,
+  });
+});
+
+test('Backup export and validation preserve uploaded images and reject corrupted/incomplete backups', () => {
+  const uploadedDataUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  const productsWithUpload = SEED_PRODUCTS.map((p, idx) =>
+    idx === 0 ? { ...p, images: [uploadedDataUrl, ...p.images] } : p
+  );
+
+  const payload = createBackupPayload({
+    products: productsWithUpload,
+    categories: DEFAULT_CATEGORIES,
+    brands: DEFAULT_BRANDS,
+    orders: [],
+    settings: DEFAULT_STORE_SETTINGS,
+    siteContent: DEFAULT_SITE_CONTENT,
+    coupons: DEFAULT_COUPONS,
+    offers: STORE_NOTIFICATIONS,
+    reviews: [],
+  });
+
+  const json = JSON.stringify(payload);
+  const validation = validateAndPreviewBackup(json);
+  assert.equal(validation.valid, true);
+  assert.ok(validation.preview);
+  assert.equal(validation.preview.formatVersion, 1);
+  assert.equal(validation.preview.productsCount, SEED_PRODUCTS.length);
+  assert.ok(validation.preview.embeddedImagesCount >= 1);
+  assert.equal(validation.payload?.data.products[0].images[0], uploadedDataUrl);
+
+  // Reject malformed JSON, wrong app, and incomplete backup
+  assert.equal(validateAndPreviewBackup('{bad json').valid, false);
+  assert.equal(validateAndPreviewBackup(JSON.stringify({ app: 'OTHER', formatVersion: 1 })).valid, false);
+  assert.equal(
+    validateAndPreviewBackup(
+      JSON.stringify({ app: 'AURA', formatVersion: 1, exportedAt: new Date().toISOString(), data: { products: [] } })
+    ).valid,
+    false
+  );
+});
+
+test('CSV export adds UTF-8 BOM, neutralizes formula injection, and filters date ranges accurately', () => {
+  // Neutralize Excel formula injection (=, +, -, @)
+  assert.equal(formatCsvCell('=SUM(A1:A5)'), `"'=SUM(A1:A5)"`);
+  assert.equal(formatCsvCell('+cmd'), `"'+cmd"`);
+  assert.equal(formatCsvCell('@alert'), `"'@alert"`);
+  assert.equal(formatCsvCell('عطر "أورا"'), `"عطر ""أورا"""`);
+
+  const sampleOrders: Order[] = [
+    {
+      id: 'AUR-261214-CSV001',
+      createdAt: '2026-12-13T10:00:00.000Z',
+      customerName: '=HYPERLINK("bad")',
+      customerPhone: '07701234567',
+      governorate: 'بغداد',
+      address: 'المنصور',
+      items: [
+        {
+          productId: 'aura-lavender-dew',
+          productName: 'عطر ندى الخزامى',
+          variantLabel: '50 مل',
+          quantity: 1,
+          unitPrice: 92000,
+        },
+      ],
+      subtotal: 92000,
+      discount: 0,
+      deliveryFee: 5000,
+      total: 97000,
+      status: 'تم التوصيل',
+    },
+    {
+      id: 'AUR-260101-OLD001',
+      createdAt: '2026-01-01T10:00:00.000Z',
+      customerName: 'نور',
+      customerPhone: '07801112233',
+      governorate: 'البصرة',
+      address: 'العشار',
+      items: [],
+      subtotal: 50000,
+      discount: 0,
+      deliveryFee: 7000,
+      total: 57000,
+      status: 'تم التوصيل',
+    },
+  ];
+
+  const nowMs = Date.parse('2026-12-14T12:00:00.000Z');
+  assert.equal(filterOrdersByDateRange(sampleOrders, '7d', undefined, undefined, nowMs).length, 1);
+  assert.equal(filterOrdersByDateRange(sampleOrders, 'all', undefined, undefined, nowMs).length, 2);
+
+  const ordersCsv = buildOrdersCsv(sampleOrders);
+  assert.ok(ordersCsv.startsWith('\uFEFF'));
+  assert.ok(ordersCsv.includes(`"'=HYPERLINK(""bad"")"`));
+
+  const productsCsv = buildProductsCsv(SEED_PRODUCTS, DEFAULT_CATEGORIES);
+  assert.ok(productsCsv.startsWith('\uFEFF'));
+  assert.ok(productsCsv.includes(DEFAULT_CATEGORIES[0].name));
+
+  const customersCsv = buildCustomersCsv(aggregateCustomersFromOrders(sampleOrders));
+  assert.ok(customersCsv.startsWith('\uFEFF'));
+
+  const reportCsv = buildSalesReportCsv(sampleOrders, 'كل الفترات');
+  assert.ok(reportCsv.startsWith('\uFEFF'));
+  assert.ok(reportCsv.includes('كل الفترات'));
 });

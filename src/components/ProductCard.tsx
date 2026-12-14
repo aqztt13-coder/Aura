@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { Heart, ShoppingBag, Sparkles, Star } from 'lucide-react';
-import { Product } from '../types';
+import { CategoryRecord, Product } from '../types';
 import { isSafeRenderableImageSrc } from '../utils/security';
-import { CATEGORY_LABELS, formatIQD, getDiscountPercent } from '../utils/storeLogic';
+import { formatIQD, getCategoryLabel, getDiscountPercent } from '../utils/storeLogic';
 
 interface ProductCardProps {
   product: Product;
+  categories?: CategoryRecord[];
   isWishlisted: boolean;
   ratingAverage?: number;
   ratingCount?: number;
@@ -16,6 +17,7 @@ interface ProductCardProps {
 
 export const ProductCard: React.FC<ProductCardProps> = ({
   product,
+  categories,
   isWishlisted,
   ratingAverage = 0,
   ratingCount = 0,
@@ -93,7 +95,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           {/* Unboxed clean metadata with typographic separator */}
           <div className="font-label flex items-center justify-between gap-2 text-[11px] text-[#6F5B61] sm:text-xs">
             <span className="truncate">
-              {product.brand} · {CATEGORY_LABELS[product.category]}
+              {product.brand} · {getCategoryLabel(product.category, categories)}
             </span>
             {!isAvailable ? (
               <span className="shrink-0 font-bold text-[#9B2C3E]">نفد مؤقتاً</span>

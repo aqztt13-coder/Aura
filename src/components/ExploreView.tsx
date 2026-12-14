@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import {
   BeautyConcern,
+  BrandRecord,
   CategoryId,
+  CategoryRecord,
   Product,
   ProductReview,
   QuickFilterId,
@@ -12,7 +14,6 @@ import {
 import { sanitizeLiveInput } from '../utils/security';
 import {
   BEAUTY_CONCERNS,
-  CATEGORY_LABELS,
   filterAndSortProducts,
   getProductRatingStats,
   PRICE_RANGE_PRESETS,
@@ -23,6 +24,8 @@ import { ProductCard } from './ProductCard';
 
 interface ExploreViewProps {
   products: Product[];
+  categories: CategoryRecord[];
+  brands: BrandRecord[];
   reviews: ProductReview[];
   searchQuery: string;
   onSearchChange: (q: string) => void;
@@ -40,15 +43,6 @@ interface ExploreViewProps {
   onQuickAdd: (product: Product) => void;
 }
 
-const CATEGORY_ORDER: CategoryId[] = [
-  'all',
-  'perfumes',
-  'skincare',
-  'haircare',
-  'makeup',
-  'gifts',
-];
-
 const SEARCH_HINTS = [
   'أرغان',
   'خزامى',
@@ -60,6 +54,8 @@ const SEARCH_HINTS = [
 
 export const ExploreView: React.FC<ExploreViewProps> = ({
   products,
+  categories,
+  brands: brandRecords,
   reviews,
   searchQuery,
   onSearchChange,
@@ -82,13 +78,35 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   const [inStockOnly, setInStockOnly] = useState(false);
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
 
-  const brands = Array.from(new Set(products.map((p) => p.brand)));
+  const visibleTopCategories = [...categories]
+    .filter((c) => c.isVisible && !c.parentId)
+    .sort((a, b) => a.order - b.order);
+
+  const activeCategoryRecord = categories.find((c) => c.id === selectedCategory);
+  const activeParentId = activeCategoryRecord?.parentId ?? selectedCategory;
+  const visibleSubcategories =
+    activeParentId !== 'all'
+      ? [...categories]
+          .filter((c) => c.isVisible && c.parentId === activeParentId)
+          .sort((a, b) => a.order - b.order)
+      : [];
+
+  const brands = Array.from(
+    new Set([
+      ...brandRecords
+        .filter((b) => b.isVisible)
+        .sort((a, b) => a.order - b.order)
+        .map((b) => b.name),
+      ...products.map((p) => p.brand),
+    ])
+  );
   const activePricePreset =
     PRICE_RANGE_PRESETS.find((p) => p.id === priceRangeId) ?? PRICE_RANGE_PRESETS[0];
 
   const filtered = filterAndSortProducts(products, {
     searchQuery,
     category: selectedCategory,
+    categories,
     brand: selectedBrand,
     quickFilter,
     skinType: selectedSkinType,
@@ -187,24 +205,66 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
       {/* Categories & Quick Filters Bar */}
       <div className="space-y-3 border-b border-[#E9DFD6] pb-5">
         <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
-          {CATEGORY_ORDER.map((cat) => {
-            const isActive = selectedCategory === cat;
+          <button
+            type="button"
+            onClick={() => onSelectCategory('all')}
+            className={`font-label min-h-[40px] rounded-xl px-4 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+              selectedCategory === 'all'
+                ? 'bg-[#5B1B2E] text-[#FAF6F2]'
+                : 'border border-[#E9DFD6] bg-[#FFFDFB] text-[#6F5B61] hover:border-[#C98A95] hover:text-[#5B1B2E]'
+            }`}
+          >
+            الكل
+          </button>
+          {visibleTopCategories.map((cat) => {
+            const isActive =
+              selectedCategory === cat.id || activeCategoryRecord?.parentId === cat.id;
             return (
               <button
-                key={cat}
+                key={cat.id}
                 type="button"
-                onClick={() => onSelectCategory(cat)}
+                onClick={() => onSelectCategory(cat.id)}
                 className={`font-label min-h-[40px] rounded-xl px-4 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
                   isActive
                     ? 'bg-[#5B1B2E] text-[#FAF6F2]'
                     : 'border border-[#E9DFD6] bg-[#FFFDFB] text-[#6F5B61] hover:border-[#C98A95] hover:text-[#5B1B2E]'
                 }`}
               >
-                {CATEGORY_LABELS[cat]}
+                {cat.name}
               </button>
             );
           })}
         </div>
+
+        {visibleSubcategories.length > 0 && (
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1">
+            <button
+              type="button"
+              onClick={() => onSelectCategory(activeParentId)}
+              className={`font-label rounded-lg px-3 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 ${
+                selectedCategory === activeParentId
+                  ? 'bg-[#F6EAEB] text-[#5B1B2E] border border-[#C98A95]'
+                  : 'border border-[#E9DFD6] bg-[#FFFDFB] text-[#6F5B61] hover:text-[#5B1B2E]'
+              }`}
+            >
+              كل القسم
+            </button>
+            {visibleSubcategories.map((sub) => (
+              <button
+                key={sub.id}
+                type="button"
+                onClick={() => onSelectCategory(sub.id)}
+                className={`font-label rounded-lg px-3 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 ${
+                  selectedCategory === sub.id
+                    ? 'bg-[#F6EAEB] text-[#5B1B2E] border border-[#C98A95]'
+                    : 'border border-[#E9DFD6] bg-[#FFFDFB] text-[#6F5B61] hover:text-[#5B1B2E]'
+                }`}
+              >
+                {sub.name}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
@@ -399,6 +459,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
               <ProductCard
                 key={product.id}
                 product={product}
+                categories={categories}
                 isWishlisted={wishlistIds.includes(product.id)}
                 ratingAverage={stats.average}
                 ratingCount={stats.count}

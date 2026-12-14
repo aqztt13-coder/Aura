@@ -7,15 +7,24 @@ import {
   Package,
   ShoppingBag,
 } from 'lucide-react';
-import { BRAND_SHOWCASE } from '../data/seedProducts';
-import { AppView, CategoryId, Product, QuickFilterId } from '../types';
-import { CATEGORY_LABELS, formatIQD } from '../utils/storeLogic';
+import {
+  AppView,
+  BrandRecord,
+  CategoryId,
+  CategoryRecord,
+  Product,
+  QuickFilterId,
+} from '../types';
+import { formatIQD } from '../utils/storeLogic';
 import { AuraBrandLogo } from './AuraBrandLogo';
 
 interface HeaderNavProps {
   storeName: string;
+  logoSrc?: string;
   activeView: AppView;
   products: Product[];
+  categories: CategoryRecord[];
+  brands: BrandRecord[];
   onNavigate: (view: AppView) => void;
   onOpenMenu: () => void;
   onOpenNotifications: () => void;
@@ -27,18 +36,13 @@ interface HeaderNavProps {
   notificationCount: number;
 }
 
-const MEGA_CATEGORIES: { id: CategoryId; subtitle: string }[] = [
-  { id: 'perfumes', subtitle: 'عطور ناعمة بتركيز فاخر وثبات يومي' },
-  { id: 'skincare', subtitle: 'سيرومات ومرطّبات لطيفة لكل أنواع البشرة' },
-  { id: 'haircare', subtitle: 'زيوت نباتية وماسك تغذية عميقة للشعر' },
-  { id: 'makeup', subtitle: 'درجات مخملية لإطلالة يومية متوازنة' },
-  { id: 'gifts', subtitle: 'بوكسات فاخرة بتغليف أنيق جاهز للإهداء' },
-];
-
 export const HeaderNav: React.FC<HeaderNavProps> = ({
   storeName,
+  logoSrc,
   activeView,
   products,
+  categories,
+  brands,
   onNavigate,
   onOpenMenu,
   onOpenNotifications,
@@ -72,6 +76,12 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
 
   const featuredSpotlight =
     products.find((p) => p.isBestseller && p.oldPrice) ?? products[0] ?? null;
+  const visibleTopCategories = [...categories]
+    .filter((c) => c.isVisible && !c.parentId)
+    .sort((a, b) => a.order - b.order);
+  const visibleBrands = [...brands]
+    .filter((b) => b.isVisible)
+    .sort((a, b) => a.order - b.order);
 
   return (
     <header
@@ -98,7 +108,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
             }}
             className="rounded-lg py-1 focus-visible:outline-2 focus-visible:outline-[#5B1B2E]"
           >
-            <AuraBrandLogo storeName={storeName} variant="light" />
+            <AuraBrandLogo storeName={storeName} logoSrc={logoSrc} variant="light" />
           </button>
         </div>
 
@@ -260,7 +270,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
                 تسوقي حسب القسم
               </h3>
               <ul className="mt-4 space-y-2.5">
-                {MEGA_CATEGORIES.map((cat) => (
+                {visibleTopCategories.map((cat) => (
                   <li key={cat.id}>
                     <button
                       type="button"
@@ -272,11 +282,13 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
                     >
                       <div>
                         <span className="font-heading block text-sm font-bold text-[#26171C] group-hover:text-[#5B1B2E]">
-                          {CATEGORY_LABELS[cat.id]}
+                          {cat.name}
                         </span>
-                        <span className="mt-0.5 block text-xs text-[#6F5B61]">
-                          {cat.subtitle}
-                        </span>
+                        {cat.subtitle && (
+                          <span className="mt-0.5 block text-xs text-[#6F5B61]">
+                            {cat.subtitle}
+                          </span>
+                        )}
                       </div>
                       <ArrowLeft className="mt-1 h-4 w-4 shrink-0 text-[#C98A95] opacity-0 transition-all group-hover:opacity-100" />
                     </button>
@@ -291,12 +303,12 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
                 COLLECTIONS
               </p>
               <h3 className="font-heading mt-1 text-base font-extrabold text-[#26171C]">
-                خطوط وعلامات أورا
+                خطوط وعلامات {storeName}
               </h3>
               <div className="mt-4 grid grid-cols-2 gap-2.5">
-                {BRAND_SHOWCASE.map((b) => (
+                {visibleBrands.map((b) => (
                   <button
-                    key={b.name}
+                    key={b.id}
                     type="button"
                     onClick={() => {
                       setIsMegaOpen(false);
@@ -307,9 +319,11 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
                     <span className="font-heading block text-sm font-extrabold text-[#5B1B2E]">
                       {b.name}
                     </span>
-                    <span className="mt-0.5 block text-[11px] text-[#6F5B61] line-clamp-1">
-                      {b.tagline}
-                    </span>
+                    {b.tagline && (
+                      <span className="mt-0.5 block text-[11px] text-[#6F5B61] line-clamp-1">
+                        {b.tagline}
+                      </span>
+                    )}
                   </button>
                 ))}
               </div>

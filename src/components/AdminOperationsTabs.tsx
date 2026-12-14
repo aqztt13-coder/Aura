@@ -1,24 +1,39 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  BadgeCheck,
   BarChart3,
   CalendarClock,
   Check,
+  Download,
+  Eye,
+  EyeOff,
+  FileSpreadsheet,
   MessageCircle,
   Minus,
   Plus,
+  Search,
   Star,
   Tag,
   Trash2,
   Users,
 } from 'lucide-react';
 import {
+  CategoryRecord,
   OfferNotification,
   Order,
   Product,
   ProductReview,
   PromoCoupon,
+  ReviewStatus,
 } from '../types';
+import {
+  buildCustomersCsv,
+  buildOrdersCsv,
+  buildProductsCsv,
+  buildSalesReportCsv,
+  downloadCsvFile,
+} from '../utils/csvExport';
 import {
   sanitizeLiveInput,
   sanitizePlainText,
@@ -27,32 +42,64 @@ import {
 import {
   aggregateCustomersFromOrders,
   buildWhatsAppUrl,
-  CATEGORY_LABELS,
+  filterOrdersByDateRange,
   formatIQD,
+  getCategoryLabel,
   getExpiryStatus,
+  ReportDateRangePreset,
 } from '../utils/storeLogic';
+import { AdminConfirmModal } from './AdminConfirmModal';
 
 interface ReportsTabProps {
   products: Product[];
+  categories: CategoryRecord[];
   orders: Order[];
   reviews: ProductReview[];
+  onNotify?: (message: string) => void;
 }
 
 export const AdminReportsTab: React.FC<ReportsTabProps> = ({
   products,
+  categories,
   orders,
   reviews,
+  onNotify,
 }) => {
-  const validOrders = orders.filter((o) => o.status !== 'ملغي');
+  const [dateRange, setDateRange] = useState<ReportDateRangePreset>('all');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+
+  const scopedOrders = useMemo(
+    () => filterOrdersByDateRange(orders, dateRange, fromDate, toDate),
+    [orders, dateRange, fromDate, toDate]
+  );
+
+  const rangeLabel =
+    dateRange === '7d'
+      ? 'آخر 7 أيام'
+      : dateRange === '30d'
+        ? 'آخر 30 يوماً'
+        : dateRange === 'custom'
+          ? `من ${fromDate || 'البداية'} إلى ${toDate || 'اليوم'}`
+          : 'كل الفترات';
+
+  const validOrders = scopedOrders.filter((o) => o.status !== 'ملغي');
   const totalRevenue = validOrders.reduce((sum, o) => sum + o.total, 0);
   const avgOrderValue =
     validOrders.length > 0 ? Math.round(totalRevenue / validOrders.length) : 0;
 
-  const lowStockProducts = products.filter((p) => p.stockQuantity <= 5);
+  const totalInventoryUnits = products.reduce((sum, p) => sum + p.stockQuantity, 0);
+  const outOfStockProducts = products.filter((p) => !p.inStock || p.stockQuantity <= 0);
+  const lowStockProducts = products.filter((p) => p.stockQuantity > 0 && p.stockQuantity <= 5);
   const expiryAlertProducts = products.filter((p) => {
     const st = getExpiryStatus(p.expiryDate).status;
     return st === 'expired' || st === 'expiring-soon';
   });
+
+  const scopedCustomers = useMemo(
+    () => aggregateCustomersFromOrders(scopedOrders),
+    [scopedOrders]
+  );
 
   // Revenue by governorate
   const govTotals = new Map<string, { orders: number; revenue: number }>();
@@ -82,17 +129,142 @@ export const AdminReportsTab: React.FC<ReportsTabProps> = ({
   }
   const topOrderedProducts = Array.from(productSales.values())
     .sort((a, b) => b.qty - a.qty)
-    .slice(0, 5);
+    .slice(0, 6);
 
   const statusCounts = {
-    pending: orders.filter((o) => o.status === 'قيد الانتظار').length,
-    preparing: orders.filter((o) => o.status === 'تم التجهيز').length,
-    delivered: orders.filter((o) => o.status === 'تم التوصيل').length,
-    cancelled: orders.filter((o) => o.status === 'ملغي').length,
+    pending: scopedOrders.filter((o) => o.status === 'قيد الانتظار').length,
+    preparing: scopedOrders.filter((o) => o.status === 'تم التجهيز').length,
+    delivered: scopedOrders.filter((o) => o.status === 'تم التوصيل').length,
+    cancelled: scopedOrders.filter((o) => o.status === 'ملغي').length,
+  };
+
+  const stamp = new Date().toISOString().slice(0, 10);
+
+  const handleExportOrdersCsv = () => {
+    downloadCsvFile(`aura-orders-${stamp}.csv`, buildOrdersCsv(scopedOrders));
+    onNotify?.('تم تصدير سجل الطلبات بصيغة CSV متوافقة مع Excel.');
+  };
+
+  const handleExportProductsCsv = () => {
+    downloadCsvFile(`aura-products-${stamp}.csv`, buildProductsCsv(products, categories));
+    onNotify?.('تم تصدير قائمة المنتجات والمخزون بصيغة CSV.');
+  };
+
+  const handleExportReportCsv = () => {
+    downloadCsvFile(`aura-sales-report-${stamp}.csv`, buildSalesReportCsv(scopedOrders, rangeLabel));
+    onNotify?.('تم تصدير ملخص تقرير المبيعات بصيغة CSV.');
+  };
+
+  const handleExportCustomersCsv = () => {
+    downloadCsvFile(`aura-customers-${stamp}.csv`, buildCustomersCsv(scopedCustomers));
+    onNotify?.('تم تصدير ملخص مشتريات الزبونات بصيغة CSV.');
   };
 
   return (
     <div className="space-y-6">
+      {/* Date Range Filter & CSV Export Toolbar */}
+      <div className="rounded-3xl border border-[#E9DFD6] bg-white p-5 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-heading text-base font-extrabold text-[#26171C]">
+              تصفية التقارير حسب الفترة الزمنية
+            </h2>
+            <p className="text-xs text-[#6F5B61]">
+              الفترة المعروضة: <strong className="text-[#5B1B2E]">{rangeLabel}</strong> ({scopedOrders.length} طلب)
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { id: 'all', label: 'كل الفترات' },
+                { id: '7d', label: 'آخر 7 أيام' },
+                { id: '30d', label: 'آخر 30 يوماً' },
+                { id: 'custom', label: 'فترة مخصصة' },
+              ] as const
+            ).map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => setDateRange(preset.id)}
+                className={`rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                  dateRange === preset.id
+                    ? 'bg-[#5B1B2E] text-white'
+                    : 'bg-[#FAF6F2] text-[#26171C] hover:bg-[#F6EAEB]'
+                }`}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {dateRange === 'custom' && (
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-[#FAF6F2] p-3">
+            <label className="flex items-center gap-2 text-xs font-bold text-[#26171C]">
+              <span>من تاريخ:</span>
+              <input
+                type="date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                className="rounded-lg border border-[#E9DFD6] bg-white px-2.5 py-1.5 text-xs"
+              />
+            </label>
+            <label className="flex items-center gap-2 text-xs font-bold text-[#26171C]">
+              <span>إلى تاريخ:</span>
+              <input
+                type="date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                className="rounded-lg border border-[#E9DFD6] bg-white px-2.5 py-1.5 text-xs"
+              />
+            </label>
+          </div>
+        )}
+
+        {/* Excel-Compatible CSV Exports */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E9DFD6] pt-4">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#26171C]">
+            <FileSpreadsheet className="h-4 w-4 text-[#5B1B2E]" />
+            <span>تصدير البيانات لبرنامج Excel (CSV عربي):</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleExportOrdersCsv}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E9DFD6] bg-[#FAF6F2] px-3.5 py-2 text-xs font-bold text-[#26171C] hover:bg-[#F6EAEB]"
+            >
+              <Download className="h-3.5 w-3.5 text-[#5B1B2E]" />
+              تصدير الطلبات
+            </button>
+            <button
+              type="button"
+              onClick={handleExportProductsCsv}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E9DFD6] bg-[#FAF6F2] px-3.5 py-2 text-xs font-bold text-[#26171C] hover:bg-[#F6EAEB]"
+            >
+              <Download className="h-3.5 w-3.5 text-[#5B1B2E]" />
+              تصدير المنتجات
+            </button>
+            <button
+              type="button"
+              onClick={handleExportReportCsv}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E9DFD6] bg-[#FAF6F2] px-3.5 py-2 text-xs font-bold text-[#26171C] hover:bg-[#F6EAEB]"
+            >
+              <Download className="h-3.5 w-3.5 text-[#5B1B2E]" />
+              تصدير ملخص المبيعات
+            </button>
+            <button
+              type="button"
+              onClick={handleExportCustomersCsv}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E9DFD6] bg-[#FAF6F2] px-3.5 py-2 text-xs font-bold text-[#26171C] hover:bg-[#F6EAEB]"
+            >
+              <Download className="h-3.5 w-3.5 text-[#5B1B2E]" />
+              تصدير الزبونات
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* KPI Cards */}
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         <div className="rounded-3xl border border-[#E9DFD6] bg-white p-5 shadow-xs">
           <p className="font-label text-xs font-bold text-[#6F5B61]">إجمالي المبيعات</p>
@@ -100,7 +272,7 @@ export const AdminReportsTab: React.FC<ReportsTabProps> = ({
             {formatIQD(totalRevenue)}
           </p>
           <p className="mt-1 text-[11px] text-[#6F5B61] tabular-nums">
-            من {validOrders.length} طلب فعّال
+            من {validOrders.length} طلب فعّال ({scopedCustomers.length} زبونة)
           </p>
         </div>
 
@@ -110,17 +282,17 @@ export const AdminReportsTab: React.FC<ReportsTabProps> = ({
             {formatIQD(avgOrderValue)}
           </p>
           <p className="mt-1 text-[11px] text-[#6F5B61] tabular-nums">
-            {reviews.length} تقييم مسجّل من الزبونات
+            {reviews.filter((r) => r.status !== 'hidden').length} تقييم منشور من الزبونات
           </p>
         </div>
 
         <div className="rounded-3xl border border-[#E9DFD6] bg-white p-5 shadow-xs">
-          <p className="font-label text-xs font-bold text-[#6F5B61]">تنبيهات المخزون</p>
+          <p className="font-label text-xs font-bold text-[#6F5B61]">ملخص المخزون</p>
           <p className="font-label mt-2 text-lg font-extrabold text-amber-700 tabular-nums sm:text-xl">
-            {lowStockProducts.length} منتج
+            {totalInventoryUnits} قطعة
           </p>
           <p className="mt-1 text-[11px] text-[#6F5B61]">
-            مخزون 5 قطع أو أقل
+            نفد: {outOfStockProducts.length} · منخفض: {lowStockProducts.length}
           </p>
         </div>
 
@@ -174,11 +346,11 @@ export const AdminReportsTab: React.FC<ReportsTabProps> = ({
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <div className="rounded-3xl border border-[#E9DFD6] bg-white p-5 shadow-xs">
           <h3 className="font-heading text-sm font-extrabold text-[#26171C]">
-            أكثر المنتجات طلباً (من الطلبات الفعلية)
+            أكثر المنتجات مبيعاً ({rangeLabel})
           </h3>
           {topOrderedProducts.length === 0 ? (
             <p className="mt-3 text-xs text-[#6F5B61]">
-              ستظهر هنا الإحصائيات تلقائياً فور استلام أول طلب فعلي من السلة.
+              ستظهر هنا الإحصائيات تلقائياً فور استلام أول طلب فعلي ضمن هذه الفترة.
             </p>
           ) : (
             <div className="mt-3 space-y-2.5">
@@ -206,7 +378,7 @@ export const AdminReportsTab: React.FC<ReportsTabProps> = ({
           </h3>
           {topGovernorates.length === 0 ? (
             <p className="mt-3 text-xs text-[#6F5B61]">
-              لا توجد بيانات مبيعات مسجلة بعد — تُحتسب تلقائياً عند تسجيل الطلبات.
+              لا توجد بيانات مبيعات مسجلة ضمن هذه الفترة بعد.
             </p>
           ) : (
             <div className="mt-3 space-y-2.5">
@@ -234,20 +406,31 @@ export const AdminReportsTab: React.FC<ReportsTabProps> = ({
 
 interface InventoryTabProps {
   products: Product[];
+  categories: CategoryRecord[];
   onSaveProducts: (products: Product[]) => void;
+  onNotify?: (message: string) => void;
 }
 
 export const AdminInventoryTab: React.FC<InventoryTabProps> = ({
   products,
+  categories,
   onSaveProducts,
+  onNotify,
 }) => {
-  const [filterMode, setFilterMode] = useState<'all' | 'low-stock' | 'expiry'>('all');
+  const [filterMode, setFilterMode] = useState<'all' | 'out-of-stock' | 'low-stock' | 'expiry'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
 
   const filtered = products.filter((p) => {
-    if (filterMode === 'low-stock') return p.stockQuantity <= 5;
+    if (filterMode === 'out-of-stock' && p.stockQuantity > 0) return false;
+    if (filterMode === 'low-stock' && (p.stockQuantity <= 0 || p.stockQuantity > 5)) return false;
     if (filterMode === 'expiry') {
       const st = getExpiryStatus(p.expiryDate).status;
-      return st === 'expired' || st === 'expiring-soon';
+      if (st !== 'expired' && st !== 'expiring-soon') return false;
+    }
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      const hay = `${p.name} ${p.brand} ${p.sku ?? ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
     }
     return true;
   });
@@ -281,8 +464,34 @@ export const AdminInventoryTab: React.FC<InventoryTabProps> = ({
             إدارة المخزون وتواريخ الصلاحية
           </h2>
           <p className="text-xs text-[#6F5B61]">
-            عدّلي الكميات المتوفرة وراقبي تواريخ انتهاء الصلاحية مباشرة
+            عدّلي الكميات المتوفرة وراقبي تنبيهات النفاد والصلاحية مباشرة
           </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            const stamp = new Date().toISOString().slice(0, 10);
+            downloadCsvFile(`aura-inventory-${stamp}.csv`, buildProductsCsv(products, categories));
+            onNotify?.('تم تصدير تقرير المخزون بصيغة CSV.');
+          }}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E9DFD6] bg-white px-3.5 py-2 text-xs font-bold text-[#26171C] hover:bg-[#F6EAEB]"
+        >
+          <Download className="h-3.5 w-3.5 text-[#5B1B2E]" />
+          تصدير المخزون CSV
+        </button>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative min-w-[220px] flex-1 max-w-sm">
+          <Search className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#6F5B61]" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(sanitizeLiveInput(e.target.value, 60))}
+            placeholder="بحث بالاسم أو الماركة أو رمز SKU..."
+            className="h-10 w-full rounded-xl border border-[#E9DFD6] bg-white pr-9 pl-3 text-xs text-[#26171C]"
+          />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -290,34 +499,37 @@ export const AdminInventoryTab: React.FC<InventoryTabProps> = ({
             type="button"
             onClick={() => setFilterMode('all')}
             className={`font-label rounded-xl px-3.5 py-2 text-xs font-bold ${
-              filterMode === 'all'
-                ? 'bg-[#26171C] text-white'
-                : 'bg-[#F6EAEB] text-[#26171C]'
+              filterMode === 'all' ? 'bg-[#26171C] text-white' : 'bg-[#F6EAEB] text-[#26171C]'
             }`}
           >
             الكل ({products.length})
           </button>
           <button
             type="button"
-            onClick={() => setFilterMode('low-stock')}
+            onClick={() => setFilterMode('out-of-stock')}
             className={`font-label rounded-xl px-3.5 py-2 text-xs font-bold ${
-              filterMode === 'low-stock'
-                ? 'bg-amber-600 text-white'
-                : 'bg-amber-50 text-amber-800'
+              filterMode === 'out-of-stock' ? 'bg-rose-700 text-white' : 'bg-rose-50 text-rose-800'
             }`}
           >
-            مخزون منخفض ({products.filter((p) => p.stockQuantity <= 5).length})
+            نفد ({products.filter((p) => p.stockQuantity <= 0).length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterMode('low-stock')}
+            className={`font-label rounded-xl px-3.5 py-2 text-xs font-bold ${
+              filterMode === 'low-stock' ? 'bg-amber-600 text-white' : 'bg-amber-50 text-amber-800'
+            }`}
+          >
+            منخفض ({products.filter((p) => p.stockQuantity > 0 && p.stockQuantity <= 5).length})
           </button>
           <button
             type="button"
             onClick={() => setFilterMode('expiry')}
             className={`font-label rounded-xl px-3.5 py-2 text-xs font-bold ${
-              filterMode === 'expiry'
-                ? 'bg-rose-600 text-white'
-                : 'bg-rose-50 text-rose-800'
+              filterMode === 'expiry' ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-800'
             }`}
           >
-            تنبيهات الصلاحية (
+            الصلاحية (
             {
               products.filter((p) => {
                 const s = getExpiryStatus(p.expiryDate).status;
@@ -332,7 +544,7 @@ export const AdminInventoryTab: React.FC<InventoryTabProps> = ({
       {filtered.length === 0 ? (
         <div className="rounded-3xl border border-[#E9DFD6] bg-white p-10 text-center">
           <p className="font-heading text-sm font-bold text-[#26171C]">
-            ممتاز! لا توجد تنبيهات ضمن هذا الفلتر حالياً.
+            لا توجد منتجات مطابقة ضمن هذا الفلتر حالياً.
           </p>
         </div>
       ) : (
@@ -354,14 +566,23 @@ export const AdminInventoryTab: React.FC<InventoryTabProps> = ({
                         {product.sku}
                       </span>
                     )}
+                    {product.stockQuantity <= 0 && (
+                      <span className="rounded-lg bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                        نفد المخزون
+                      </span>
+                    )}
+                    {product.stockQuantity > 0 && product.stockQuantity <= 5 && (
+                      <span className="rounded-lg bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                        مخزون منخفض
+                      </span>
+                    )}
                   </div>
                   <p className="mt-0.5 text-xs text-[#6F5B61]">
-                    {product.brand} · {CATEGORY_LABELS[product.category]}
+                    {product.brand} · {getCategoryLabel(product.category, categories)}
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
-                  {/* Quick Stock Adjuster */}
                   <div className="flex items-center gap-1.5 rounded-xl border border-[#E9DFD6] bg-[#FAF6F2] p-1">
                     <button
                       type="button"
@@ -392,7 +613,6 @@ export const AdminInventoryTab: React.FC<InventoryTabProps> = ({
                     </button>
                   </div>
 
-                  {/* Expiry Date Picker + Status Badge */}
                   <div className="flex items-center gap-2">
                     <CalendarClock className="h-4 w-4 text-[#6F5B61]" />
                     <input
@@ -433,29 +653,68 @@ export const AdminInventoryTab: React.FC<InventoryTabProps> = ({
 interface CustomersTabProps {
   orders: Order[];
   storeName: string;
+  onNotify?: (message: string) => void;
 }
 
-export const AdminCustomersTab: React.FC<CustomersTabProps> = ({ orders, storeName }) => {
-  const customers = aggregateCustomersFromOrders(orders);
+export const AdminCustomersTab: React.FC<CustomersTabProps> = ({
+  orders,
+  storeName,
+  onNotify,
+}) => {
+  const [search, setSearch] = useState('');
+  const customers = useMemo(() => aggregateCustomersFromOrders(orders), [orders]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return customers;
+    return customers.filter((c) =>
+      `${c.name} ${c.phone} ${c.governorate}`.toLowerCase().includes(q)
+    );
+  }, [customers, search]);
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-heading text-base font-extrabold text-[#26171C]">
-            سجل الزبونات الفعلي ({customers.length})
+            سجل الزبونات الفعلي ({filtered.length})
           </h2>
           <p className="text-xs text-[#6F5B61]">
-            يُحدّث تلقائياً من الطلبات المسجلة لمتابعة الزبونات الدائمات بسهولة
+            مستخلص تلقائياً من الطلبات المسجلة (دون حسابات زبونات) لمتابعة المشتريات بسهولة
           </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 right-3 h-3.5 w-3.5 -translate-y-1/2 text-[#6F5B61]" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(sanitizeLiveInput(e.target.value, 60))}
+              placeholder="بحث بالاسم أو الهاتف أو المحافظة..."
+              className="h-9 rounded-xl border border-[#E9DFD6] bg-white pr-8 pl-3 text-xs text-[#26171C]"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const stamp = new Date().toISOString().slice(0, 10);
+              downloadCsvFile(`aura-customers-${stamp}.csv`, buildCustomersCsv(filtered));
+              onNotify?.('تم تصدير سجل الزبونات بصيغة CSV.');
+            }}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E9DFD6] bg-white px-3.5 text-xs font-bold text-[#26171C] hover:bg-[#F6EAEB]"
+          >
+            <Download className="h-3.5 w-3.5 text-[#5B1B2E]" />
+            تصدير CSV
+          </button>
         </div>
       </div>
 
-      {customers.length === 0 ? (
+      {filtered.length === 0 ? (
         <div className="rounded-3xl border border-[#E9DFD6] bg-[#F6EAEB]/50 p-10 text-center">
           <Users className="mx-auto h-8 w-8 text-[#5B1B2E]" />
           <p className="font-heading mt-3 text-sm font-bold text-[#26171C]">
-            لا توجد بيانات زبونات بعد
+            لا توجد بيانات زبونات مطابقة
           </p>
           <p className="mt-1 text-xs text-[#6F5B61]">
             عند استلام الطلبات من المتجر ستظهر هنا قائمة الزبونات مع إجمالي مشترياتهن وعدد الطلبات.
@@ -463,7 +722,7 @@ export const AdminCustomersTab: React.FC<CustomersTabProps> = ({ orders, storeNa
         </div>
       ) : (
         <div className="space-y-3">
-          {customers.map((customer) => {
+          {filtered.map((customer) => {
             const digits = customer.phone.replace(/[^\d]/g, '');
             const normalizedPhone = digits.startsWith('07')
               ? `964${digits.slice(1)}`
@@ -523,7 +782,9 @@ interface OffersCouponsTabProps {
   products: Product[];
   onSaveCoupons: (coupons: PromoCoupon[]) => void;
   onSaveOffers: (offers: OfferNotification[]) => void;
+  onUpdateReviewStatus: (reviewId: string, status: ReviewStatus) => void;
   onDeleteReview: (reviewId: string) => void;
+  onNotify?: (message: string) => void;
 }
 
 export const AdminOffersCouponsTab: React.FC<OffersCouponsTabProps> = ({
@@ -533,7 +794,9 @@ export const AdminOffersCouponsTab: React.FC<OffersCouponsTabProps> = ({
   products,
   onSaveCoupons,
   onSaveOffers,
+  onUpdateReviewStatus,
   onDeleteReview,
+  onNotify,
 }) => {
   const [couponCode, setCouponCode] = useState('');
   const [couponPercent, setCouponPercent] = useState('10');
@@ -546,6 +809,9 @@ export const AdminOffersCouponsTab: React.FC<OffersCouponsTabProps> = ({
   const [offerDesc, setOfferDesc] = useState('');
   const [offerCode, setOfferCode] = useState('');
   const [offerDateLabel, setOfferDateLabel] = useState('عرض جديد');
+
+  const [reviewFilter, setReviewFilter] = useState<'all' | ReviewStatus | 'verified'>('all');
+  const [deletingReviewId, setDeletingReviewId] = useState<string | null>(null);
 
   const handleAddCoupon = (e: React.FormEvent) => {
     e.preventDefault();
@@ -574,6 +840,7 @@ export const AdminOffersCouponsTab: React.FC<OffersCouponsTabProps> = ({
       },
       ...coupons,
     ]);
+    onNotify?.(`تمت إضافة كوبون الخصم ${cleanCode}.`);
     setCouponCode('');
     setCouponPercent('10');
     setCouponMin('');
@@ -588,6 +855,7 @@ export const AdminOffersCouponsTab: React.FC<OffersCouponsTabProps> = ({
 
   const handleDeleteCoupon = (code: string) => {
     onSaveCoupons(coupons.filter((c) => c.code !== code));
+    onNotify?.(`تم حذف الكوبون ${code}.`);
   };
 
   const handleAddOffer = (e: React.FormEvent) => {
@@ -606,6 +874,7 @@ export const AdminOffersCouponsTab: React.FC<OffersCouponsTabProps> = ({
       },
       ...offers,
     ]);
+    onNotify?.('تم نشر إعلان العرض الجديد.');
     setOfferTitle('');
     setOfferDesc('');
     setOfferCode('');
@@ -613,7 +882,15 @@ export const AdminOffersCouponsTab: React.FC<OffersCouponsTabProps> = ({
 
   const handleDeleteOffer = (id: string) => {
     onSaveOffers(offers.filter((o) => o.id !== id));
+    onNotify?.('تم حذف العرض.');
   };
+
+  const filteredReviews = reviews.filter((rev) => {
+    const status = rev.status ?? 'approved';
+    if (reviewFilter === 'verified') return Boolean(rev.isVerifiedPurchase);
+    if (reviewFilter !== 'all' && status !== reviewFilter) return false;
+    return true;
+  });
 
   return (
     <div className="space-y-6">
@@ -800,49 +1077,168 @@ export const AdminOffersCouponsTab: React.FC<OffersCouponsTabProps> = ({
         </div>
       </div>
 
-      {/* Genuine Reviews Moderation */}
-      <div className="rounded-3xl border border-[#E9DFD6] bg-white p-5 shadow-xs">
-        <div className="flex items-center gap-2">
-          <Star className="h-4 w-4 text-[#5B1B2E]" />
-          <h2 className="font-heading text-base font-extrabold text-[#26171C]">
-            إدارة تقييمات الزبونات ({reviews.length})
-          </h2>
+      {/* Customer Reviews Moderation */}
+      <div className="rounded-3xl border border-[#E9DFD6] bg-white p-5 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Star className="h-4 w-4 text-[#5B1B2E]" />
+            <div>
+              <h2 className="font-heading text-base font-extrabold text-[#26171C]">
+                إدارة ومراجعة تقييمات الزبونات ({reviews.length})
+              </h2>
+              <p className="text-[11px] text-[#6F5B61]">
+                اعتمادي أو أخفي أو احذفي التقييمات، مع تمييز واضح بين «الشراء الموثّق» والمشاركات
+                العامة
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: 'all', label: `الكل (${reviews.length})` },
+                {
+                  id: 'approved',
+                  label: `معتمد (${reviews.filter((r) => (r.status ?? 'approved') === 'approved').length})`,
+                },
+                {
+                  id: 'hidden',
+                  label: `مخفي (${reviews.filter((r) => r.status === 'hidden').length})`,
+                },
+                {
+                  id: 'verified',
+                  label: `شراء موثّق (${reviews.filter((r) => r.isVerifiedPurchase).length})`,
+                },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setReviewFilter(f.id)}
+                className={`rounded-xl px-3 py-1.5 text-xs font-bold ${
+                  reviewFilter === f.id
+                    ? 'bg-[#5B1B2E] text-white'
+                    : 'bg-[#FAF6F2] text-[#26171C] hover:bg-[#F6EAEB]'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
         </div>
-        {reviews.length === 0 ? (
-          <p className="mt-3 text-xs text-[#6F5B61]">
-            لا توجد تقييمات منشورة بعد — عند إضافة الزبونات تقييماتهن على صفحات المنتجات ستظهر هنا للمراجعة.
+
+        {filteredReviews.length === 0 ? (
+          <p className="rounded-2xl bg-[#FAF6F2] p-6 text-center text-xs text-[#6F5B61]">
+            لا توجد تقييمات مطابقة ضمن هذا الفلتر حالياً.
           </p>
         ) : (
-          <div className="mt-3 space-y-2.5">
-            {reviews.map((rev) => {
+          <div className="space-y-2.5">
+            {filteredReviews.map((rev) => {
               const prodName =
                 products.find((p) => p.id === rev.productId)?.name ?? 'منتج محذوف';
+              const status = rev.status ?? 'approved';
+              const isHidden = status === 'hidden';
+
               return (
                 <div
                   key={rev.id}
-                  className="flex items-start justify-between gap-3 rounded-2xl border border-[#E9DFD6] bg-[#FAF6F2] p-3.5"
+                  className={`flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-start sm:justify-between ${
+                    isHidden
+                      ? 'border-dashed border-amber-300 bg-amber-50/40'
+                      : 'border-[#E9DFD6] bg-[#FAF6F2]'
+                  }`}
                 >
-                  <div>
-                    <p className="text-xs font-extrabold text-[#26171C]">
-                      {rev.authorName} · {prodName} ·{' '}
-                      <span className="text-[#5B1B2E]">{rev.rating}/5</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-extrabold text-[#26171C]">
+                        {rev.authorName}
+                      </span>
+                      <span className="text-xs text-[#6F5B61]">· {prodName}</span>
+                      <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-extrabold text-[#5B1B2E]">
+                        {rev.rating}/5 ★
+                      </span>
+                      {rev.isVerifiedPurchase && rev.verifiedOrderId ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800 border border-emerald-200">
+                          <BadgeCheck className="h-3 w-3" />
+                          شراء موثّق (#{rev.verifiedOrderId})
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold text-[#6F5B61] border border-[#E9DFD6]">
+                          مشاركة عامة (غير موثّق)
+                        </span>
+                      )}
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          isHidden
+                            ? 'bg-amber-100 text-amber-900'
+                            : 'bg-emerald-100 text-emerald-900'
+                        }`}
+                      >
+                        {isHidden ? 'مخفي من الواجهة' : 'ظاهر في الواجهة'}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#26171C]">{rev.comment}</p>
+                    <p className="mt-1 text-[10px] text-[#6F5B61]">
+                      {new Date(rev.createdAt).toLocaleString('ar-IQ')}
                     </p>
-                    <p className="mt-1 text-xs text-[#6F5B61]">{rev.comment}</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onDeleteReview(rev.id)}
-                    aria-label="حذف التقييم"
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-rose-200 bg-white text-rose-700 hover:bg-rose-50"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {isHidden ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onUpdateReviewStatus(rev.id, 'approved');
+                          onNotify?.('تم اعتماد التقييم وإظهاره للزبونات.');
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        اعتماد وإظهار
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onUpdateReviewStatus(rev.id, 'hidden');
+                          onNotify?.('تم إخفاء التقييم من الواجهة العامة.');
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100"
+                      >
+                        <EyeOff className="h-3.5 w-3.5" />
+                        إخفاء
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setDeletingReviewId(rev.id)}
+                      aria-label="حذف التقييم"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-rose-200 bg-white text-rose-700 hover:bg-rose-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
               );
             })}
           </div>
         )}
       </div>
+
+      <AdminConfirmModal
+        open={Boolean(deletingReviewId)}
+        title="تأكيد حذف التقييم"
+        description="هل أنتِ متأكدة من حذف هذا التقييم نهائياً؟ يمكنكِ اختيار «إخفاء» بدلاً من الحذف إذا أردتِ الاحتفاظ بالسجل."
+        confirmLabel="حذف نهائياً"
+        onConfirm={() => {
+          if (deletingReviewId) {
+            onDeleteReview(deletingReviewId);
+            onNotify?.('تم حذف التقييم نهائياً.');
+          }
+          setDeletingReviewId(null);
+        }}
+        onCancel={() => setDeletingReviewId(null)}
+      />
     </div>
   );
 };

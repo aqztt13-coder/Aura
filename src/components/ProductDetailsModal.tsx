@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  BadgeCheck,
   ChevronLeft,
   ChevronRight,
   Droplets,
@@ -12,7 +13,7 @@ import {
   Star,
   X,
 } from 'lucide-react';
-import { Product, ProductReview } from '../types';
+import { CartItem, CategoryRecord, Order, Product, ProductReview } from '../types';
 import {
   isSafeRenderableImageSrc,
   sanitizeLiveInput,
@@ -20,17 +21,22 @@ import {
 } from '../utils/security';
 import {
   buildWhatsAppInquiryUrl,
-  CATEGORY_LABELS,
   formatIQD,
+  getCategoryLabel,
   getDiscountPercent,
   getProductRatingStats,
   getVariantUnitPrice,
+  getVisibleReviews,
   SKIN_HAIR_TYPES,
+  verifyReviewPurchase,
 } from '../utils/storeLogic';
 
 interface ProductDetailsModalProps {
   product: Product | null;
   allProducts: Product[];
+  categories?: CategoryRecord[];
+  orders?: Order[];
+  cart?: CartItem[];
   reviews: ProductReview[];
   storeName: string;
   whatsappNumber: string;
@@ -45,6 +51,9 @@ interface ProductDetailsModalProps {
 export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
   product,
   allProducts,
+  categories,
+  orders = [],
+  cart = [],
   reviews,
   storeName,
   whatsappNumber,
@@ -66,6 +75,8 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
   const [reviewName, setReviewName] = useState('');
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewSkinType, setReviewSkinType] = useState('');
+  const [reviewOrderId, setReviewOrderId] = useState('');
+  const [reviewOrderPhone, setReviewOrderPhone] = useState('');
   const [reviewComment, setReviewComment] = useState('');
   const [reviewError, setReviewError] = useState<string | null>(null);
 
@@ -77,6 +88,8 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
       setFailedImages({});
       setShowReviewForm(false);
       setReviewError(null);
+      setReviewOrderId('');
+      setReviewOrderPhone('');
       if (scrollPaneRef.current) {
         scrollPaneRef.current.scrollTop = 0;
       }
@@ -102,9 +115,18 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
   const unitPrice = getVariantUnitPrice(product, selectedVariant);
   const discountPct = getDiscountPercent(product.price, product.oldPrice);
   const isAvailable = product.inStock && product.stockQuantity > 0;
-  const maxSelectableQty = Math.max(1, Math.min(20, product.stockQuantity || 1));
+  const inCartQtyForProduct = cart
+    .filter((c) => c.productId === product.id)
+    .reduce((sum, c) => sum + c.quantity, 0);
+  const remainingAddableStock = Math.max(
+    0,
+    (product.stockQuantity ?? 0) - inCartQtyForProduct
+  );
+  const maxSelectableQty = Math.max(1, Math.min(20, remainingAddableStock || 1));
 
-  const productReviews = reviews.filter((r) => r.productId === product.id);
+  const productReviews = getVisibleReviews(reviews).filter(
+    (r) => r.productId === product.id
+  );
   const ratingStats = getProductRatingStats(product.id, reviews);
 
   // Related & complementary products (same category or overlapping skin/hair suitability)
@@ -137,8 +159,8 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
   };
 
   const handleAdd = () => {
-    if (!isAvailable) return;
-    onAddToCart(product, selectedVariant, quantity);
+    if (!isAvailable || remainingAddableStock <= 0) return;
+    onAddToCart(product, selectedVariant, Math.min(quantity, remainingAddableStock));
     onClose();
   };
 
@@ -146,6 +168,9 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
     e.preventDefault();
     const cleanName = sanitizePlainText(reviewName, 60);
     const cleanComment = sanitizePlainText(reviewComment, 500);
+    const cleanOrderId = sanitizePlainText(reviewOrderId, 30);
+    const cleanOrderPhone = sanitizePlainText(reviewOrderPhone, 20);
+
     if (cleanName.length < 2) {
       setReviewError('يرجى كتابة اسمكِ (حرفين على الأقل).');
       return;
@@ -153,6 +178,32 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
     if (cleanComment.length < 8) {
       setReviewError('يرجى مشاركة تجربتكِ بوضوح (8 أحرف على الأقل).');
       return;
+    }
+
+    let isVerifiedPurchase = false;
+    let verifiedOrderId: string | undefined;
+
+    if (cleanOrderId || cleanOrderPhone) {
+      if (!cleanOrderId || !cleanOrderPhone) {
+        setReviewError(
+          'لتوثيق الشراء يرجى إدخال رقم الطلب ورقم الهاتف معاً، أو تركهما فارغين لنشر التقييم كمشاركة عامة.'
+        );
+        return;
+      }
+      const verification = verifyReviewPurchase(
+        orders,
+        product.id,
+        cleanOrderId,
+        cleanOrderPhone
+      );
+      if (!verification.verified) {
+        setReviewError(
+          'تعذر التحقق من الطلب لهذا المنتج (تأكدي من رقم الطلب والهاتف وأن الطلب غير ملغى)، أو امسحي الحقلين لنشره كمشاركة عامة.'
+        );
+        return;
+      }
+      isVerifiedPurchase = true;
+      verifiedOrderId = verification.matchedOrderId;
     }
 
     onSubmitReview({
@@ -163,11 +214,16 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
       skinOrHairType: reviewSkinType ? sanitizePlainText(reviewSkinType, 50) : undefined,
       comment: cleanComment,
       createdAt: new Date().toISOString(),
+      status: 'approved',
+      isVerifiedPurchase,
+      verifiedOrderId,
     });
 
     setReviewName('');
     setReviewRating(5);
     setReviewSkinType('');
+    setReviewOrderId('');
+    setReviewOrderPhone('');
     setReviewComment('');
     setReviewError(null);
     setShowReviewForm(false);
@@ -300,7 +356,7 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
               <div className="font-label flex flex-wrap items-center gap-2 text-xs text-[#6F5B61]">
                 <span className="font-bold text-[#5B1B2E]">{product.brand}</span>
                 <span aria-hidden="true">·</span>
-                <span>{CATEGORY_LABELS[product.category]}</span>
+                <span>{getCategoryLabel(product.category, categories)}</span>
                 {product.sku && (
                   <>
                     <span aria-hidden="true">·</span>
@@ -581,6 +637,39 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
                     </select>
                   </div>
 
+                  <div className="rounded-xl border border-[#E9DFD6] bg-[#FFFDFB] p-3 space-y-2">
+                    <p className="font-label text-[11px] font-bold text-[#5B1B2E]">
+                      توثيق الشراء (اختياري)
+                    </p>
+                    <p className="text-[11px] text-[#6F5B61]">
+                      إذا اشتريتِ هذا المنتج مسبقاً، أدخلي رقم طلبكِ ورقم الهاتف للحصول على شارة «شراء موثّق».
+                    </p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={reviewOrderId}
+                        onChange={(e) =>
+                          setReviewOrderId(sanitizeLiveInput(e.target.value, 30))
+                        }
+                        placeholder="رقم الطلب (مثال: AU-260301-1042)"
+                        maxLength={30}
+                        className="w-full rounded-lg border border-[#E9DFD6] bg-[#FAF6F2] px-3 py-2 text-xs text-[#26171C] outline-none focus:border-[#5B1B2E]"
+                      />
+                      <input
+                        type="tel"
+                        dir="ltr"
+                        value={reviewOrderPhone}
+                        onChange={(e) =>
+                          setReviewOrderPhone(sanitizeLiveInput(e.target.value, 20))
+                        }
+                        placeholder="رقم الهاتف المستخدم بالطلب"
+                        maxLength={20}
+                        className="w-full rounded-lg border border-[#E9DFD6] bg-[#FAF6F2] px-3 py-2 text-xs text-[#26171C] outline-none focus:border-[#5B1B2E]"
+                      />
+                    </div>
+                  </div>
+
                   <textarea
                     rows={3}
                     value={reviewComment}
@@ -607,7 +696,7 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
 
               {productReviews.length === 0 ? (
                 <div className="rounded-xl border border-[#E9DFD6] bg-[#FAF6F2]/70 p-4 text-center text-xs text-[#6F5B61]">
-                  لا توجد تقييمات لهذا المنتج بعد — كوني أول من تشارك تجربتها الحقيقية مع عميلات أورا.
+                  لا توجد تقييمات لهذا المنتج بعد — كوني أول من تشارك تجربتها الحقيقية مع عميلات {storeName}.
                 </div>
               ) : (
                 <div className="space-y-2.5">
@@ -617,10 +706,16 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
                       className="rounded-xl border border-[#E9DFD6] bg-[#FAF6F2]/60 p-3.5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-heading text-xs font-extrabold text-[#26171C]">
                             {rev.authorName}
                           </span>
+                          {rev.isVerifiedPurchase && rev.verifiedOrderId && (
+                            <span className="font-label inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">
+                              <BadgeCheck className="h-3 w-3" />
+                              شراء موثّق
+                            </span>
+                          )}
                           {rev.skinOrHairType && (
                             <span className="font-label text-[11px] text-[#6F5B61]">
                               · {rev.skinOrHairType}
@@ -720,15 +815,17 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
               {/* Primary Add to Bag CTA */}
               <button
                 type="button"
-                disabled={!isAvailable}
+                disabled={!isAvailable || remainingAddableStock <= 0}
                 onClick={handleAdd}
                 className="font-label flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#5B1B2E] px-5 text-sm font-bold text-[#FAF6F2] transition-all hover:bg-[#431220] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <ShoppingBag className="h-4 w-4 text-[#EFE5D4]" />
                 <span>
-                  {isAvailable
-                    ? `أضيفي للحقيبة · ${formatIQD(unitPrice * quantity)}`
-                    : 'غير متوفر حالياً'}
+                  {!isAvailable
+                    ? 'غير متوفر حالياً'
+                    : remainingAddableStock <= 0
+                      ? 'الكمية المتوفرة مضافة في حقيبتكِ'
+                      : `أضيفي للحقيبة · ${formatIQD(unitPrice * Math.min(quantity, remainingAddableStock))}`}
                 </span>
               </button>
 

@@ -1,8 +1,11 @@
 import {
+  BrandRecord,
+  CategoryRecord,
   EditorialArticle,
   OfferNotification,
   Product,
   PromoCoupon,
+  SiteContentConfig,
   StoreSettings,
 } from '../types';
 import { getStudioArtDataUri } from '../utils/productArt';
@@ -89,10 +92,233 @@ export const DEFAULT_DELIVERY_FEES: Record<string, number> = {
   'صلاح الدين': 6500,
 };
 
+export const DEFAULT_THEME = {
+  primaryColor: '#5B1B2E',
+  primaryHoverColor: '#431220',
+  secondaryColor: '#F6EAEB',
+  backgroundColor: '#FAF6F2',
+  accentGoldColor: '#C6A472',
+};
+
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   storeName: 'أورا — عطور ومستحضرات تجميل وعناية يومية',
+  tagline: 'دار عربية مختصة بالعطور النسائية الفاخرة ومستحضرات العناية بالبشرة والشعر والمكياج اليومي، مع توصيل سريع وآمن لجميع محافظات العراق والدفع عند الاستلام.',
   whatsappNumber: '9647700000000',
   deliveryFees: DEFAULT_DELIVERY_FEES,
+  theme: { ...DEFAULT_THEME },
+  socialLinks: {
+    instagram: '',
+    facebook: '',
+    tiktok: '',
+    snapchat: '',
+  },
+  contact: {
+    phone: '+964 770 000 0000',
+    email: 'hello@aura-iraq.example',
+    city: 'بغداد، العراق',
+    workingHours: 'يومياً من 10:00 صباحاً حتى 10:00 مساءً',
+  },
+  seo: {
+    homeTitle: 'أورا | عطور ومستحضرات تجميل وعناية بالبشرة والشعر',
+    homeDescription:
+      'أورا.. روتينكِ اليومي للراحة والجمال. عطور هادئة ومستحضرات عناية بالبشرة والشعر ومكياج ناعم مع توصيل سريع لجميع محافظات العراق والدفع عند الاستلام.',
+  },
+};
+
+export const DEFAULT_CATEGORIES: CategoryRecord[] = [
+  {
+    id: 'perfumes',
+    name: 'عطور ناعمة',
+    subtitle: 'عطور ناعمة بتركيز فاخر وثبات يومي',
+    icon: 'spray',
+    order: 0,
+    isVisible: true,
+  },
+  {
+    id: 'skincare',
+    name: 'عناية بالبشرة',
+    subtitle: 'سيرومات ومرطّبات لطيفة لكل أنواع البشرة',
+    icon: 'droplets',
+    order: 1,
+    isVisible: true,
+  },
+  {
+    id: 'haircare',
+    name: 'عناية بالشعر',
+    subtitle: 'زيوت نباتية وماسك تغذية عميقة للشعر',
+    icon: 'wind',
+    order: 2,
+    isVisible: true,
+  },
+  {
+    id: 'makeup',
+    name: 'مكياج يومي',
+    subtitle: 'درجات مخملية لإطلالة يومية متوازنة',
+    icon: 'palette',
+    order: 3,
+    isVisible: true,
+  },
+  {
+    id: 'gifts',
+    name: 'مجموعات الدلال والهدايا',
+    subtitle: 'بوكسات فاخرة بتغليف أنيق جاهز للإهداء',
+    icon: 'gift',
+    order: 4,
+    isVisible: true,
+  },
+];
+
+export const DEFAULT_BRANDS: BrandRecord[] = [
+  {
+    id: 'brand-aura',
+    name: 'أورا',
+    tagline: 'عطور ناعمة وبوكسات هدايا',
+    specialty: 'روائح هادئة بثبات يومي',
+    order: 0,
+    isFeatured: true,
+    isVisible: true,
+  },
+  {
+    id: 'brand-aura-care',
+    name: 'أورا كير',
+    tagline: 'عناية متوازنة بالبشرة',
+    specialty: 'تركيبات لطيفة خالية من القسوة',
+    order: 1,
+    isFeatured: true,
+    isVisible: true,
+  },
+  {
+    id: 'brand-aura-hair',
+    name: 'أورا هير',
+    tagline: 'تغذية وعناية بالشعر',
+    specialty: 'زيوت نباتية وماسك ترطيب عميق',
+    order: 2,
+    isFeatured: true,
+    isVisible: true,
+  },
+  {
+    id: 'brand-aura-beauty',
+    name: 'أورا بيوتي',
+    tagline: 'مكياج يومي طبيعي',
+    specialty: 'درجات مخملية تليق بكل إطلالة',
+    order: 3,
+    isFeatured: true,
+    isVisible: true,
+  },
+];
+
+export const DEFAULT_SITE_CONTENT: SiteContentConfig = {
+  heroBanners: [
+    {
+      id: 'hero-main',
+      kicker: 'MAISON AURA',
+      title: 'أورا.. فخامة الجمال الهادئ كل يوم',
+      subtitle:
+        'عطور نسائية راقية، ومستحضرات عناية بالبشرة والشعر ومكياج يومي بتركيبات متوازنة، مع توصيل مريح لجميع محافظات العراق والدفع عند الاستلام.',
+      image: HERO_BANNER_IMAGE,
+      primaryCtaLabel: 'اكتشفي التشكيلة',
+      primaryCtaFilter: 'all',
+      secondaryCtaLabel: 'بوكسات الهدايا',
+      secondaryCtaFilter: 'gifts',
+      isVisible: true,
+      order: 0,
+    },
+  ],
+  promoBanners: [],
+  featuredSections: {
+    showCategories: true,
+    showOffersStrip: true,
+    showBestSellers: true,
+    showBrands: true,
+    showCuratedEdits: true,
+    showBeautyJournal: true,
+    showReviewsSpotlight: true,
+    showFullCatalog: true,
+  },
+  infoPages: {
+    about: {
+      kicker: 'THE HOUSE OF AURA',
+      title: 'قصة أورا وفلسفة الجمال الهادئ',
+      intro:
+        'ولدت «أورا» لتعيد تعريف العناية اليومية بوصفها لحظة هدوء وثقة، بعيداً عن التعقيد والمبالغة.',
+      sections: [
+        {
+          heading: 'تركيبات مختارة بعناية وشفافية كاملة',
+          body: 'نختار كل عطر ومستحضر عناية بالبشرة والشعر ومكياج يومي بناءً على نقاء المكونات ولطفها على البشرة الحساسة، مع توضيح كامل للمكونات الفعالة وطريقة الاستخدام وتاريخ الصلاحية.',
+        },
+        {
+          heading: 'تجربة تسوق راقية تليق بكِ في العراق',
+          body: 'من لحظة تصفح المنتجات وحتى استلام الطلب بتغليف أنيق عند باب منزلكِ، نحرص على تجربة واضحة وسريعة بالدينار العراقي والدفع عند الاستلام.',
+        },
+      ],
+    },
+    shipping: {
+      kicker: 'DELIVERY & CARE',
+      title: 'الشحن والتوصيل لجميع محافظات العراق',
+      intro:
+        'نصل إلى جميع المحافظات العراقية بتغليف محمي يحفظ العطور ومستحضرات العناية من الحرارة والصدمات.',
+      sections: [
+        {
+          heading: 'مدة التوصيل المتوقعة',
+          body: 'داخل بغداد خلال 24 إلى 48 ساعة عمل، وللمحافظات الأخرى خلال 2 إلى 4 أيام عمل، مع تأكيد فوري للطلب عبر واتساب.',
+        },
+        {
+          heading: 'رسوم التوصيل والدفع عند الاستلام',
+          body: 'تظهر كلفة التوصيل بوضوح عند اختيار محافظتكِ في حقيبة التسوق، مع إمكانية الدفع نقداً عند الاستلام بكل أمان وراحة بال.',
+        },
+      ],
+    },
+    returns: {
+      kicker: 'PEACE OF MIND',
+      title: 'سياسة الاستبدال والاسترجاع',
+      intro: 'ثقتكِ في كل قطعة تطلبينها من أورا أولوية دائمة لدينا.',
+      sections: [
+        {
+          heading: 'شروط الاستبدال السريع',
+          body: 'يمكنكِ طلب استبدال أي منتج خلال 3 أيام من الاستلام في حال وجود أي تلف أثناء الشحن أو خطأ في الصنف أو الدرجة، بشرط بقاء المنتج مغلقاً وبحالته الأصلية.',
+        },
+        {
+          heading: 'طريقة تقديم الطلب',
+          body: 'تواصلي معنا مباشرة عبر واتساب مع ذكر رقم الطلب (#AU-...) وسيقوم فريق خدمة العميلات بمعالجة طلبكِ بأسرع وقت ممكن.',
+        },
+      ],
+    },
+    faq: {
+      kicker: 'QUESTIONS & ANSWERS',
+      title: 'الأسئلة الشائعة',
+      intro: 'إجابات سريعة على أكثر الأسئلة التي تصلنا من عميلات أورا.',
+      sections: [
+        {
+          heading: 'هل أحتاج لإنشاء حساب لإتمام الطلب؟',
+          body: 'لا على الإطلاق. التسوق في أورا متاح مباشرة كضيفة دون الحاجة للتسجيل أو إنشاء حساب أو كلمة مرور — فقط أدخلي بيانات التوصيل عند إتمام الطلب.',
+        },
+        {
+          heading: 'كيف أتابع حالة طلبي بعد إرساله؟',
+          body: 'يمكنكِ متابعة حالة طلبكِ مباشرة من صفحة «تتبع الطلب» بإدخال رقم الطلب المرجعي ورقم الهاتف المستخدم عند الطلب، أو عبر زر المتابعة المباشرة على واتساب.',
+        },
+        {
+          heading: 'هل المنتجات مناسبة للبشرة الحساسة؟',
+          body: 'نوضح في صفحة كل منتج نوع البشرة أو الشعر المناسب له والمكونات الأساسية، كما يمكنكِ استخدام الفلاتر المتقدمة للبحث حسب نوع بشرتكِ واحتياجكِ بدقة.',
+        },
+      ],
+    },
+    privacy: {
+      kicker: 'PRIVACY & TRUST',
+      title: 'الخصوصية وأمان بياناتكِ',
+      intro:
+        'نحترم خصوصيتكِ ونستخدم بيانات التوصيل فقط لتجهيز طلبكِ والتواصل معكِ بخصوص الشحن دون إنشاء أي حسابات عملاء.',
+      sections: [
+        {
+          heading: 'استخدام محدود لبيانات الطلب فقط',
+          body: 'تُحفظ بيانات الاسم والهاتف والعنوان ضمن سجل الطلب لأغراض التوصيل وخدمة العميلات فقط، ولا يُنشأ أي حساب عميل ولا تتم مشاركتها مع أي أطراف خارجية.',
+        },
+        {
+          heading: 'أمان المنصة والوصول الإداري',
+          body: 'تطبق المنصة معايير حماية صارمة وتنقية للمدخلات وحماية حصرية للوحة الإدارة بتشفير حديث وقفل تلقائي لمنع أي وصول غير مصرح به.',
+        },
+      ],
+    },
+  },
 };
 
 export const DEFAULT_COUPONS: PromoCoupon[] = [
@@ -117,28 +343,11 @@ export const BRAND_SHOWCASE: {
   name: string;
   tagline: string;
   specialty: string;
-}[] = [
-  {
-    name: 'أورا',
-    tagline: 'عطور ناعمة وبوكسات هدايا',
-    specialty: 'روائح هادئة بثبات يومي',
-  },
-  {
-    name: 'أورا كير',
-    tagline: 'عناية متوازنة بالبشرة',
-    specialty: 'تركيبات لطيفة خالية من القسوة',
-  },
-  {
-    name: 'أورا هير',
-    tagline: 'تغذية وعناية بالشعر',
-    specialty: 'زيوت نباتية وماسك ترطيب عميق',
-  },
-  {
-    name: 'أورا بيوتي',
-    tagline: 'مكياج يومي طبيعي',
-    specialty: 'درجات مخملية تليق بكل إطلالة',
-  },
-];
+}[] = DEFAULT_BRANDS.map((b) => ({
+  name: b.name,
+  tagline: b.tagline,
+  specialty: b.specialty,
+}));
 
 export const STORE_NOTIFICATIONS: OfferNotification[] = [
   {
