@@ -148,7 +148,19 @@ export interface OfferNotification {
   dateLabel: string;
 }
 
-export type AppView = 'home' | 'explore' | 'wishlist' | 'cart' | 'admin';
+export interface EditorialArticle {
+  id: string;
+  categoryLabel: string;
+  title: string;
+  excerpt: string;
+  readTime: string;
+  steps: string[];
+  recommendedProductIds: string[];
+}
+
+export type InfoPageId = 'about' | 'shipping' | 'returns' | 'faq' | 'privacy';
+
+export type AppView = 'home' | 'explore' | 'wishlist' | 'cart' | 'track-order' | 'admin';
 
 export type SortOption =
   | 'featured'

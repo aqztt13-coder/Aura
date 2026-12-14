@@ -378,6 +378,53 @@ export function aggregateCustomersFromOrders(orders: Order[]): CustomerSummary[]
   return Array.from(byPhone.values()).sort((a, b) => b.totalSpent - a.totalSpent);
 }
 
+/**
+ * Normalizes Iraqi phone numbers (including Arabic-Indic digits and +964/0 prefixes)
+ * to a canonical 10-digit subscriber format (e.g., 7701234567) for order verification.
+ */
+export function normalizeIraqiPhone(phone: string): string {
+  const asciiDigits = phone
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/\D/g, '');
+
+  if (asciiDigits.startsWith('00964')) {
+    return asciiDigits.slice(5);
+  }
+  if (asciiDigits.startsWith('964')) {
+    return asciiDigits.slice(3);
+  }
+  if (asciiDigits.startsWith('0')) {
+    return asciiDigits.slice(1);
+  }
+  return asciiDigits;
+}
+
+/**
+ * Verifies a guest order lookup strictly requiring BOTH a matching Order Reference ID
+ * and a matching customer phone number, preventing enumeration of other orders.
+ */
+export function findVerifiedGuestOrder(
+  orders: Order[],
+  orderIdInput: string,
+  phoneInput: string
+): Order | null {
+  const cleanOrderId = orderIdInput.replace(/^#+/, '').trim().toUpperCase();
+  const normalizedPhone = normalizeIraqiPhone(phoneInput);
+
+  if (!cleanOrderId || normalizedPhone.length < 10) {
+    return null;
+  }
+
+  return (
+    orders.find((order) => {
+      const orderIdMatch = order.id.replace(/^#+/, '').trim().toUpperCase() === cleanOrderId;
+      const phoneMatch = normalizeIraqiPhone(order.customerPhone) === normalizedPhone;
+      return orderIdMatch && phoneMatch;
+    }) ?? null
+  );
+}
+
 export interface CheckoutFormInput {
   customerName: string;
   customerPhone: string;

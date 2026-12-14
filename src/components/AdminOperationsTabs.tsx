@@ -94,59 +94,59 @@ export const AdminReportsTab: React.FC<ReportsTabProps> = ({
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <div className="rounded-3xl border border-[#EAE4DC] bg-white p-5 shadow-xs">
-          <p className="font-label text-xs font-bold text-[#6C5F7A]">إجمالي المبيعات</p>
-          <p className="font-label mt-2 text-lg font-extrabold text-[#8B6BB1] tabular-nums sm:text-xl">
+        <div className="rounded-3xl border border-[#E9DFD6] bg-white p-5 shadow-xs">
+          <p className="font-label text-xs font-bold text-[#6F5B61]">إجمالي المبيعات</p>
+          <p className="font-label mt-2 text-lg font-extrabold text-[#5B1B2E] tabular-nums sm:text-xl">
             {formatIQD(totalRevenue)}
           </p>
-          <p className="mt-1 text-[11px] text-[#6C5F7A] tabular-nums">
+          <p className="mt-1 text-[11px] text-[#6F5B61] tabular-nums">
             من {validOrders.length} طلب فعّال
           </p>
         </div>
 
-        <div className="rounded-3xl border border-[#EAE4DC] bg-white p-5 shadow-xs">
-          <p className="font-label text-xs font-bold text-[#6C5F7A]">متوسط قيمة الطلب</p>
-          <p className="font-label mt-2 text-lg font-extrabold text-[#2D2338] tabular-nums sm:text-xl">
+        <div className="rounded-3xl border border-[#E9DFD6] bg-white p-5 shadow-xs">
+          <p className="font-label text-xs font-bold text-[#6F5B61]">متوسط قيمة الطلب</p>
+          <p className="font-label mt-2 text-lg font-extrabold text-[#26171C] tabular-nums sm:text-xl">
             {formatIQD(avgOrderValue)}
           </p>
-          <p className="mt-1 text-[11px] text-[#6C5F7A] tabular-nums">
+          <p className="mt-1 text-[11px] text-[#6F5B61] tabular-nums">
             {reviews.length} تقييم مسجّل من الزبونات
           </p>
         </div>
 
-        <div className="rounded-3xl border border-[#EAE4DC] bg-white p-5 shadow-xs">
-          <p className="font-label text-xs font-bold text-[#6C5F7A]">تنبيهات المخزون</p>
+        <div className="rounded-3xl border border-[#E9DFD6] bg-white p-5 shadow-xs">
+          <p className="font-label text-xs font-bold text-[#6F5B61]">تنبيهات المخزون</p>
           <p className="font-label mt-2 text-lg font-extrabold text-amber-700 tabular-nums sm:text-xl">
             {lowStockProducts.length} منتج
           </p>
-          <p className="mt-1 text-[11px] text-[#6C5F7A]">
+          <p className="mt-1 text-[11px] text-[#6F5B61]">
             مخزون 5 قطع أو أقل
           </p>
         </div>
 
-        <div className="rounded-3xl border border-[#EAE4DC] bg-white p-5 shadow-xs">
-          <p className="font-label text-xs font-bold text-[#6C5F7A]">تنبيهات الصلاحية</p>
+        <div className="rounded-3xl border border-[#E9DFD6] bg-white p-5 shadow-xs">
+          <p className="font-label text-xs font-bold text-[#6F5B61]">تنبيهات الصلاحية</p>
           <p className="font-label mt-2 text-lg font-extrabold text-rose-700 tabular-nums sm:text-xl">
             {expiryAlertProducts.length} منتج
           </p>
-          <p className="mt-1 text-[11px] text-[#6C5F7A]">
+          <p className="mt-1 text-[11px] text-[#6F5B61]">
             ينتهي خلال 90 يوماً أو منتهٍ
           </p>
         </div>
       </div>
 
       {/* Order Status Summary */}
-      <div className="rounded-3xl border border-[#EAE4DC] bg-white p-5 shadow-xs">
+      <div className="rounded-3xl border border-[#E9DFD6] bg-white p-5 shadow-xs">
         <div className="flex items-center gap-2">
-          <BarChart3 className="h-4 w-4 text-[#8B6BB1]" />
-          <h2 className="font-heading text-base font-extrabold text-[#2D2338]">
+          <BarChart3 className="h-4 w-4 text-[#5B1B2E]" />
+          <h2 className="font-heading text-base font-extrabold text-[#26171C]">
             توزيع حالات الطلبات
           </h2>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-2xl bg-[#F4EFF8]/70 p-3.5 text-center">
-            <p className="text-xs font-bold text-[#6C5F7A]">قيد الانتظار</p>
-            <p className="font-label mt-1 text-xl font-extrabold text-[#2D2338] tabular-nums">
+          <div className="rounded-2xl bg-[#F6EAEB]/70 p-3.5 text-center">
+            <p className="text-xs font-bold text-[#6F5B61]">قيد الانتظار</p>
+            <p className="font-label mt-1 text-xl font-extrabold text-[#26171C] tabular-nums">
               {statusCounts.pending}
             </p>
           </div>
@@ -172,12 +172,12 @@ export const AdminReportsTab: React.FC<ReportsTabProps> = ({
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <div className="rounded-3xl border border-[#EAE4DC] bg-white p-5 shadow-xs">
-          <h3 className="font-heading text-sm font-extrabold text-[#2D2338]">
+        <div className="rounded-3xl border border-[#E9DFD6] bg-white p-5 shadow-xs">
+          <h3 className="font-heading text-sm font-extrabold text-[#26171C]">
             أكثر المنتجات طلباً (من الطلبات الفعلية)
           </h3>
           {topOrderedProducts.length === 0 ? (
-            <p className="mt-3 text-xs text-[#6C5F7A]">
+            <p className="mt-3 text-xs text-[#6F5B61]">
               ستظهر هنا الإحصائيات تلقائياً فور استلام أول طلب فعلي من السلة.
             </p>
           ) : (
@@ -185,12 +185,12 @@ export const AdminReportsTab: React.FC<ReportsTabProps> = ({
               {topOrderedProducts.map((item) => (
                 <div
                   key={item.name}
-                  className="flex items-center justify-between gap-3 rounded-2xl bg-[#FAF8F5] px-3.5 py-2.5 text-xs"
+                  className="flex items-center justify-between gap-3 rounded-2xl bg-[#FAF6F2] px-3.5 py-2.5 text-xs"
                 >
-                  <span className="font-bold text-[#2D2338]">{item.name}</span>
+                  <span className="font-bold text-[#26171C]">{item.name}</span>
                   <div className="font-label flex items-center gap-3 tabular-nums">
-                    <span className="text-[#6C5F7A]">{item.qty} قطعة</span>
-                    <span className="font-extrabold text-[#8B6BB1]">
+                    <span className="text-[#6F5B61]">{item.qty} قطعة</span>
+                    <span className="font-extrabold text-[#5B1B2E]">
                       {formatIQD(item.revenue)}
                     </span>
                   </div>
@@ -200,12 +200,12 @@ export const AdminReportsTab: React.FC<ReportsTabProps> = ({
           )}
         </div>
 
-        <div className="rounded-3xl border border-[#EAE4DC] bg-white p-5 shadow-xs">
-          <h3 className="font-heading text-sm font-extrabold text-[#2D2338]">
+        <div className="rounded-3xl border border-[#E9DFD6] bg-white p-5 shadow-xs">
+          <h3 className="font-heading text-sm font-extrabold text-[#26171C]">
             المبيعات حسب المحافظات العراقية
           </h3>
           {topGovernorates.length === 0 ? (
-            <p className="mt-3 text-xs text-[#6C5F7A]">
+            <p className="mt-3 text-xs text-[#6F5B61]">
               لا توجد بيانات مبيعات مسجلة بعد — تُحتسب تلقائياً عند تسجيل الطلبات.
             </p>
           ) : (
@@ -213,12 +213,12 @@ export const AdminReportsTab: React.FC<ReportsTabProps> = ({
               {topGovernorates.map(([gov, data]) => (
                 <div
                   key={gov}
-                  className="flex items-center justify-between gap-3 rounded-2xl bg-[#FAF8F5] px-3.5 py-2.5 text-xs"
+                  className="flex items-center justify-between gap-3 rounded-2xl bg-[#FAF6F2] px-3.5 py-2.5 text-xs"
                 >
-                  <span className="font-bold text-[#2D2338]">{gov}</span>
+                  <span className="font-bold text-[#26171C]">{gov}</span>
                   <div className="font-label flex items-center gap-3 tabular-nums">
-                    <span className="text-[#6C5F7A]">{data.orders} طلب</span>
-                    <span className="font-extrabold text-[#8B6BB1]">
+                    <span className="text-[#6F5B61]">{data.orders} طلب</span>
+                    <span className="font-extrabold text-[#5B1B2E]">
                       {formatIQD(data.revenue)}
                     </span>
                   </div>
@@ -277,10 +277,10 @@ export const AdminInventoryTab: React.FC<InventoryTabProps> = ({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-heading text-base font-extrabold text-[#2D2338]">
+          <h2 className="font-heading text-base font-extrabold text-[#26171C]">
             إدارة المخزون وتواريخ الصلاحية
           </h2>
-          <p className="text-xs text-[#6C5F7A]">
+          <p className="text-xs text-[#6F5B61]">
             عدّلي الكميات المتوفرة وراقبي تواريخ انتهاء الصلاحية مباشرة
           </p>
         </div>
@@ -291,8 +291,8 @@ export const AdminInventoryTab: React.FC<InventoryTabProps> = ({
             onClick={() => setFilterMode('all')}
             className={`font-label rounded-xl px-3.5 py-2 text-xs font-bold ${
               filterMode === 'all'
-                ? 'bg-[#2D2338] text-white'
-                : 'bg-[#F4EFF8] text-[#2D2338]'
+                ? 'bg-[#26171C] text-white'
+                : 'bg-[#F6EAEB] text-[#26171C]'
             }`}
           >
             الكل ({products.length})
@@ -330,8 +330,8 @@ export const AdminInventoryTab: React.FC<InventoryTabProps> = ({
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-3xl border border-[#EAE4DC] bg-white p-10 text-center">
-          <p className="font-heading text-sm font-bold text-[#2D2338]">
+        <div className="rounded-3xl border border-[#E9DFD6] bg-white p-10 text-center">
+          <p className="font-heading text-sm font-bold text-[#26171C]">
             ممتاز! لا توجد تنبيهات ضمن هذا الفلتر حالياً.
           </p>
         </div>
@@ -342,32 +342,32 @@ export const AdminInventoryTab: React.FC<InventoryTabProps> = ({
             return (
               <div
                 key={product.id}
-                className="flex flex-col gap-3 rounded-2xl border border-[#EAE4DC] bg-white p-4 shadow-xs lg:flex-row lg:items-center lg:justify-between"
+                className="flex flex-col gap-3 rounded-2xl border border-[#E9DFD6] bg-white p-4 shadow-xs lg:flex-row lg:items-center lg:justify-between"
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-heading text-sm font-extrabold text-[#2D2338]">
+                    <p className="font-heading text-sm font-extrabold text-[#26171C]">
                       {product.name}
                     </p>
                     {product.sku && (
-                      <span className="font-label rounded-lg bg-[#F4EFF8] px-2 py-0.5 text-[10px] font-bold text-[#6C5F7A]">
+                      <span className="font-label rounded-lg bg-[#F6EAEB] px-2 py-0.5 text-[10px] font-bold text-[#6F5B61]">
                         {product.sku}
                       </span>
                     )}
                   </div>
-                  <p className="mt-0.5 text-xs text-[#6C5F7A]">
+                  <p className="mt-0.5 text-xs text-[#6F5B61]">
                     {product.brand} · {CATEGORY_LABELS[product.category]}
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
                   {/* Quick Stock Adjuster */}
-                  <div className="flex items-center gap-1.5 rounded-xl border border-[#EAE4DC] bg-[#FAF8F5] p-1">
+                  <div className="flex items-center gap-1.5 rounded-xl border border-[#E9DFD6] bg-[#FAF6F2] p-1">
                     <button
                       type="button"
                       onClick={() => handleAdjustStock(product.id, product.stockQuantity - 1)}
                       aria-label={`إنقاص مخزون ${product.name}`}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[#2D2338] hover:bg-[#F4EFF8]"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[#26171C] hover:bg-[#F6EAEB]"
                     >
                       <Minus className="h-3.5 w-3.5" />
                     </button>
@@ -380,13 +380,13 @@ export const AdminInventoryTab: React.FC<InventoryTabProps> = ({
                       onChange={(e) =>
                         handleAdjustStock(product.id, Number(e.target.value) || 0)
                       }
-                      className="font-label h-8 w-14 rounded-lg bg-white text-center text-xs font-extrabold text-[#2D2338] tabular-nums focus:outline-none"
+                      className="font-label h-8 w-14 rounded-lg bg-white text-center text-xs font-extrabold text-[#26171C] tabular-nums focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => handleAdjustStock(product.id, product.stockQuantity + 1)}
                       aria-label={`زيادة مخزون ${product.name}`}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[#2D2338] hover:bg-[#F4EFF8]"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[#26171C] hover:bg-[#F6EAEB]"
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
@@ -394,13 +394,13 @@ export const AdminInventoryTab: React.FC<InventoryTabProps> = ({
 
                   {/* Expiry Date Picker + Status Badge */}
                   <div className="flex items-center gap-2">
-                    <CalendarClock className="h-4 w-4 text-[#6C5F7A]" />
+                    <CalendarClock className="h-4 w-4 text-[#6F5B61]" />
                     <input
                       type="date"
                       aria-label={`تاريخ صلاحية ${product.name}`}
                       value={product.expiryDate ?? ''}
                       onChange={(e) => handleUpdateExpiry(product.id, e.target.value)}
-                      className="h-10 rounded-xl border border-[#EAE4DC] bg-[#FAF8F5] px-2.5 text-xs font-semibold text-[#2D2338] focus:border-[#8B6BB1] focus:bg-white focus:outline-none"
+                      className="h-10 rounded-xl border border-[#E9DFD6] bg-[#FAF6F2] px-2.5 text-xs font-semibold text-[#26171C] focus:border-[#5B1B2E] focus:bg-white focus:outline-none"
                     />
                     {expiry.status === 'expired' && (
                       <span className="font-label inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700">
@@ -442,22 +442,22 @@ export const AdminCustomersTab: React.FC<CustomersTabProps> = ({ orders, storeNa
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="font-heading text-base font-extrabold text-[#2D2338]">
+          <h2 className="font-heading text-base font-extrabold text-[#26171C]">
             سجل الزبونات الفعلي ({customers.length})
           </h2>
-          <p className="text-xs text-[#6C5F7A]">
+          <p className="text-xs text-[#6F5B61]">
             يُحدّث تلقائياً من الطلبات المسجلة لمتابعة الزبونات الدائمات بسهولة
           </p>
         </div>
       </div>
 
       {customers.length === 0 ? (
-        <div className="rounded-3xl border border-[#EAE4DC] bg-[#F4EFF8]/50 p-10 text-center">
-          <Users className="mx-auto h-8 w-8 text-[#8B6BB1]" />
-          <p className="font-heading mt-3 text-sm font-bold text-[#2D2338]">
+        <div className="rounded-3xl border border-[#E9DFD6] bg-[#F6EAEB]/50 p-10 text-center">
+          <Users className="mx-auto h-8 w-8 text-[#5B1B2E]" />
+          <p className="font-heading mt-3 text-sm font-bold text-[#26171C]">
             لا توجد بيانات زبونات بعد
           </p>
-          <p className="mt-1 text-xs text-[#6C5F7A]">
+          <p className="mt-1 text-xs text-[#6F5B61]">
             عند استلام الطلبات من المتجر ستظهر هنا قائمة الزبونات مع إجمالي مشترياتهن وعدد الطلبات.
           </p>
         </div>
@@ -476,13 +476,13 @@ export const AdminCustomersTab: React.FC<CustomersTabProps> = ({ orders, storeNa
             return (
               <div
                 key={customer.phone}
-                className="flex flex-col gap-3 rounded-2xl border border-[#EAE4DC] bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 rounded-2xl border border-[#E9DFD6] bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>
-                  <p className="font-heading text-sm font-extrabold text-[#2D2338]">
+                  <p className="font-heading text-sm font-extrabold text-[#26171C]">
                     {customer.name}
                   </p>
-                  <p className="mt-0.5 text-xs text-[#6C5F7A]">
+                  <p className="mt-0.5 text-xs text-[#6F5B61]">
                     <span dir="ltr" className="tabular-nums">
                       {customer.phone}
                     </span>{' '}
@@ -491,17 +491,17 @@ export const AdminCustomersTab: React.FC<CustomersTabProps> = ({ orders, storeNa
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className="font-label rounded-xl bg-[#F4EFF8] px-3 py-1.5 text-xs font-bold text-[#2D2338] tabular-nums">
+                  <span className="font-label rounded-xl bg-[#F6EAEB] px-3 py-1.5 text-xs font-bold text-[#26171C] tabular-nums">
                     {customer.ordersCount} طلب
                   </span>
-                  <span className="font-label text-sm font-extrabold text-[#8B6BB1] tabular-nums">
+                  <span className="font-label text-sm font-extrabold text-[#5B1B2E] tabular-nums">
                     {formatIQD(customer.totalSpent)}
                   </span>
                   <a
                     href={waLink}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-label inline-flex items-center gap-1.5 rounded-xl bg-[#2D2338] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#413350]"
+                    className="font-label inline-flex items-center gap-1.5 rounded-xl bg-[#26171C] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#413350]"
                   >
                     <MessageCircle className="h-3.5 w-3.5" />
                     <span>تواصل</span>
@@ -619,15 +619,15 @@ export const AdminOffersCouponsTab: React.FC<OffersCouponsTabProps> = ({
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Coupons CRUD */}
-        <div className="space-y-4 rounded-3xl border border-[#EAE4DC] bg-white p-5 shadow-xs">
+        <div className="space-y-4 rounded-3xl border border-[#E9DFD6] bg-white p-5 shadow-xs">
           <div className="flex items-center gap-2">
-            <Tag className="h-4 w-4 text-[#8B6BB1]" />
-            <h2 className="font-heading text-base font-extrabold text-[#2D2338]">
+            <Tag className="h-4 w-4 text-[#5B1B2E]" />
+            <h2 className="font-heading text-base font-extrabold text-[#26171C]">
               إدارة كوبونات الخصم ({coupons.length})
             </h2>
           </div>
 
-          <form onSubmit={handleAddCoupon} className="space-y-3 rounded-2xl bg-[#FAF8F5] p-4">
+          <form onSubmit={handleAddCoupon} className="space-y-3 rounded-2xl bg-[#FAF6F2] p-4">
             <div className="grid grid-cols-2 gap-2.5">
               <input
                 type="text"
@@ -635,7 +635,7 @@ export const AdminOffersCouponsTab: React.FC<OffersCouponsTabProps> = ({
                 value={couponCode}
                 onChange={(e) => setCouponCode(sanitizePromoCodeInput(e.target.value))}
                 placeholder="الكود (مثل EID20)"
-                className="h-10 rounded-xl border border-[#EAE4DC] bg-white px-3 text-xs font-bold uppercase"
+                className="h-10 rounded-xl border border-[#E9DFD6] bg-white px-3 text-xs font-bold uppercase"
               />
               <input
                 type="number"
@@ -644,7 +644,7 @@ export const AdminOffersCouponsTab: React.FC<OffersCouponsTabProps> = ({
                 value={couponPercent}
                 onChange={(e) => setCouponPercent(e.target.value)}
                 placeholder="نسبة الخصم %"
-                className="h-10 rounded-xl border border-[#EAE4DC] bg-white px-3 text-xs tabular-nums"
+                className="h-10 rounded-xl border border-[#E9DFD6] bg-white px-3 text-xs tabular-nums"
               />
               <input
                 type="number"
@@ -653,13 +653,13 @@ export const AdminOffersCouponsTab: React.FC<OffersCouponsTabProps> = ({
                 value={couponMin}
                 onChange={(e) => setCouponMin(e.target.value)}
                 placeholder="حد أدنى للطلب د.ع (اختياري)"
-                className="h-10 rounded-xl border border-[#EAE4DC] bg-white px-3 text-xs tabular-nums"
+                className="h-10 rounded-xl border border-[#E9DFD6] bg-white px-3 text-xs tabular-nums"
               />
               <input
                 type="date"
                 value={couponExpiry}
                 onChange={(e) => setCouponExpiry(e.target.value)}
-                className="h-10 rounded-xl border border-[#EAE4DC] bg-white px-3 text-xs"
+                className="h-10 rounded-xl border border-[#E9DFD6] bg-white px-3 text-xs"
               />
             </div>
             <input
@@ -668,12 +668,12 @@ export const AdminOffersCouponsTab: React.FC<OffersCouponsTabProps> = ({
               value={couponLabel}
               onChange={(e) => setCouponLabel(sanitizeLiveInput(e.target.value, 80))}
               placeholder="وصف الكوبون (مثال: خصم العيد 20%)"
-              className="h-10 w-full rounded-xl border border-[#EAE4DC] bg-white px-3 text-xs"
+              className="h-10 w-full rounded-xl border border-[#E9DFD6] bg-white px-3 text-xs"
             />
             {couponErr && <p className="text-xs font-bold text-rose-700">{couponErr}</p>}
             <button
               type="submit"
-              className="font-label inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#8B6BB1] px-4 text-xs font-bold text-white hover:bg-[#74559A]"
+              className="font-label inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#5B1B2E] px-4 text-xs font-bold text-white hover:bg-[#431220]"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>إضافة كوبون</span>
@@ -684,17 +684,17 @@ export const AdminOffersCouponsTab: React.FC<OffersCouponsTabProps> = ({
             {coupons.map((coupon) => (
               <div
                 key={coupon.code}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#EAE4DC] p-3.5"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E9DFD6] p-3.5"
               >
                 <div>
-                  <span className="font-label text-sm font-extrabold text-[#8B6BB1]">
+                  <span className="font-label text-sm font-extrabold text-[#5B1B2E]">
                     {coupon.code}
                   </span>
-                  <span className="mx-2 text-xs text-[#6C5F7A]">·</span>
-                  <span className="text-xs font-bold text-[#2D2338]">
+                  <span className="mx-2 text-xs text-[#6F5B61]">·</span>
+                  <span className="text-xs font-bold text-[#26171C]">
                     {Math.round(coupon.discountRate * 100)}%
                   </span>
-                  <p className="mt-0.5 text-[11px] text-[#6C5F7A]">
+                  <p className="mt-0.5 text-[11px] text-[#6F5B61]">
                     {coupon.label}
                     {coupon.expiresAt ? ` · ينتهي ${coupon.expiresAt}` : ''}
                   </p>
@@ -707,7 +707,7 @@ export const AdminOffersCouponsTab: React.FC<OffersCouponsTabProps> = ({
                     className={`font-label rounded-lg border px-2.5 py-1 text-[11px] font-bold ${
                       coupon.isActive
                         ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                        : 'border-[#EAE4DC] bg-[#FAF8F5] text-[#6C5F7A]'
+                        : 'border-[#E9DFD6] bg-[#FAF6F2] text-[#6F5B61]'
                     }`}
                   >
                     {coupon.isActive ? 'مفعّل' : 'متوقف'}
@@ -727,19 +727,19 @@ export const AdminOffersCouponsTab: React.FC<OffersCouponsTabProps> = ({
         </div>
 
         {/* Storefront Offers / Announcements CRUD */}
-        <div className="space-y-4 rounded-3xl border border-[#EAE4DC] bg-white p-5 shadow-xs">
-          <h2 className="font-heading text-base font-extrabold text-[#2D2338]">
+        <div className="space-y-4 rounded-3xl border border-[#E9DFD6] bg-white p-5 shadow-xs">
+          <h2 className="font-heading text-base font-extrabold text-[#26171C]">
             إدارة إعلانات العروض بالواجهة ({offers.length})
           </h2>
 
-          <form onSubmit={handleAddOffer} className="space-y-3 rounded-2xl bg-[#FAF8F5] p-4">
+          <form onSubmit={handleAddOffer} className="space-y-3 rounded-2xl bg-[#FAF6F2] p-4">
             <input
               type="text"
               maxLength={120}
               value={offerTitle}
               onChange={(e) => setOfferTitle(sanitizeLiveInput(e.target.value, 120))}
               placeholder="عنوان العرض"
-              className="h-10 w-full rounded-xl border border-[#EAE4DC] bg-white px-3 text-xs font-bold"
+              className="h-10 w-full rounded-xl border border-[#E9DFD6] bg-white px-3 text-xs font-bold"
             />
             <textarea
               rows={2}
@@ -747,7 +747,7 @@ export const AdminOffersCouponsTab: React.FC<OffersCouponsTabProps> = ({
               value={offerDesc}
               onChange={(e) => setOfferDesc(sanitizeLiveInput(e.target.value, 320))}
               placeholder="تفاصيل العرض..."
-              className="w-full rounded-xl border border-[#EAE4DC] bg-white p-3 text-xs"
+              className="w-full rounded-xl border border-[#E9DFD6] bg-white p-3 text-xs"
             />
             <div className="grid grid-cols-2 gap-2.5">
               <input
@@ -756,7 +756,7 @@ export const AdminOffersCouponsTab: React.FC<OffersCouponsTabProps> = ({
                 value={offerCode}
                 onChange={(e) => setOfferCode(sanitizePromoCodeInput(e.target.value))}
                 placeholder="كود مرتبط (اختياري)"
-                className="h-10 rounded-xl border border-[#EAE4DC] bg-white px-3 text-xs uppercase"
+                className="h-10 rounded-xl border border-[#E9DFD6] bg-white px-3 text-xs uppercase"
               />
               <input
                 type="text"
@@ -764,12 +764,12 @@ export const AdminOffersCouponsTab: React.FC<OffersCouponsTabProps> = ({
                 value={offerDateLabel}
                 onChange={(e) => setOfferDateLabel(sanitizeLiveInput(e.target.value, 40))}
                 placeholder="وسم (مثل عرض الأسبوع)"
-                className="h-10 rounded-xl border border-[#EAE4DC] bg-white px-3 text-xs"
+                className="h-10 rounded-xl border border-[#E9DFD6] bg-white px-3 text-xs"
               />
             </div>
             <button
               type="submit"
-              className="font-label inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#2D2338] px-4 text-xs font-bold text-white hover:bg-[#413350]"
+              className="font-label inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#26171C] px-4 text-xs font-bold text-white hover:bg-[#413350]"
             >
               <Check className="h-3.5 w-3.5" />
               <span>نشر العرض</span>
@@ -780,11 +780,11 @@ export const AdminOffersCouponsTab: React.FC<OffersCouponsTabProps> = ({
             {offers.map((offer) => (
               <div
                 key={offer.id}
-                className="flex items-start justify-between gap-3 rounded-2xl border border-[#EAE4DC] p-3.5"
+                className="flex items-start justify-between gap-3 rounded-2xl border border-[#E9DFD6] p-3.5"
               >
                 <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-[#2D2338]">{offer.title}</p>
-                  <p className="mt-1 text-[11px] text-[#6C5F7A]">{offer.description}</p>
+                  <p className="text-xs font-extrabold text-[#26171C]">{offer.title}</p>
+                  <p className="mt-1 text-[11px] text-[#6F5B61]">{offer.description}</p>
                 </div>
                 <button
                   type="button"
@@ -801,15 +801,15 @@ export const AdminOffersCouponsTab: React.FC<OffersCouponsTabProps> = ({
       </div>
 
       {/* Genuine Reviews Moderation */}
-      <div className="rounded-3xl border border-[#EAE4DC] bg-white p-5 shadow-xs">
+      <div className="rounded-3xl border border-[#E9DFD6] bg-white p-5 shadow-xs">
         <div className="flex items-center gap-2">
-          <Star className="h-4 w-4 text-[#8B6BB1]" />
-          <h2 className="font-heading text-base font-extrabold text-[#2D2338]">
+          <Star className="h-4 w-4 text-[#5B1B2E]" />
+          <h2 className="font-heading text-base font-extrabold text-[#26171C]">
             إدارة تقييمات الزبونات ({reviews.length})
           </h2>
         </div>
         {reviews.length === 0 ? (
-          <p className="mt-3 text-xs text-[#6C5F7A]">
+          <p className="mt-3 text-xs text-[#6F5B61]">
             لا توجد تقييمات منشورة بعد — عند إضافة الزبونات تقييماتهن على صفحات المنتجات ستظهر هنا للمراجعة.
           </p>
         ) : (
@@ -820,14 +820,14 @@ export const AdminOffersCouponsTab: React.FC<OffersCouponsTabProps> = ({
               return (
                 <div
                   key={rev.id}
-                  className="flex items-start justify-between gap-3 rounded-2xl border border-[#EAE4DC] bg-[#FAF8F5] p-3.5"
+                  className="flex items-start justify-between gap-3 rounded-2xl border border-[#E9DFD6] bg-[#FAF6F2] p-3.5"
                 >
                   <div>
-                    <p className="text-xs font-extrabold text-[#2D2338]">
+                    <p className="text-xs font-extrabold text-[#26171C]">
                       {rev.authorName} · {prodName} ·{' '}
-                      <span className="text-[#8B6BB1]">{rev.rating}/5</span>
+                      <span className="text-[#5B1B2E]">{rev.rating}/5</span>
                     </p>
-                    <p className="mt-1 text-xs text-[#6C5F7A]">{rev.comment}</p>
+                    <p className="mt-1 text-xs text-[#6F5B61]">{rev.comment}</p>
                   </div>
                   <button
                     type="button"

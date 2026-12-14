@@ -488,13 +488,13 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
   return (
     <div className="space-y-6 pb-10">
       {/* Admin Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#EAE4DC] pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E9DFD6] pb-4">
         <div>
-          <h1 className="font-heading text-xl font-extrabold text-[#2D2338] sm:text-2xl">
+          <h1 className="font-heading text-xl font-extrabold text-[#26171C] sm:text-2xl">
             لوحة تحكم المتجر
           </h1>
-          <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[#6C5F7A] sm:text-sm">
-            <ShieldCheck className="h-4 w-4 text-[#8B6BB1]" />
+          <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[#6F5B61] sm:text-sm">
+            <ShieldCheck className="h-4 w-4 text-[#5B1B2E]" />
             <span>جلسة محمية · تُقفل تلقائياً بعد 15 دقيقة من عدم النشاط</span>
           </p>
         </div>
@@ -502,7 +502,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
           <button
             type="button"
             onClick={onLockOut}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#EAE4DC] bg-white px-3.5 text-xs font-bold text-[#2D2338] transition-colors hover:bg-[#F4EFF8]"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E9DFD6] bg-white px-3.5 text-xs font-bold text-[#26171C] transition-colors hover:bg-[#F6EAEB]"
           >
             <Lock className="h-3.5 w-3.5" />
             <span>قفل اللوحة</span>
@@ -510,7 +510,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
           <button
             type="button"
             onClick={onBackToStore}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#2D2338] px-4 text-xs font-bold text-white transition-colors hover:bg-[#413350]"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#26171C] px-4 text-xs font-bold text-white transition-colors hover:bg-[#413350]"
           >
             <ArrowRight className="h-3.5 w-3.5" />
             <span>عرض المتجر</span>
@@ -525,8 +525,8 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
           onClick={() => setActiveTab('reports')}
           className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
             activeTab === 'reports'
-              ? 'bg-[#8B6BB1] text-white'
-              : 'bg-[#F4EFF8] text-[#2D2338] hover:bg-[#EAE1F3]'
+              ? 'bg-[#5B1B2E] text-white'
+              : 'bg-[#F6EAEB] text-[#26171C] hover:bg-[#EAE1F3]'
           }`}
         >
           <BarChart3 className="h-4 w-4" />
@@ -538,8 +538,8 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
           onClick={() => setActiveTab('products')}
           className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
             activeTab === 'products'
-              ? 'bg-[#8B6BB1] text-white'
-              : 'bg-[#F4EFF8] text-[#2D2338] hover:bg-[#EAE1F3]'
+              ? 'bg-[#5B1B2E] text-white'
+              : 'bg-[#F6EAEB] text-[#26171C] hover:bg-[#EAE1F3]'
           }`}
         >
           <Package className="h-4 w-4" />
@@ -551,8 +551,8 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
           onClick={() => setActiveTab('inventory')}
           className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
             activeTab === 'inventory'
-              ? 'bg-[#8B6BB1] text-white'
-              : 'bg-[#F4EFF8] text-[#2D2338] hover:bg-[#EAE1F3]'
+              ? 'bg-[#5B1B2E] text-white'
+              : 'bg-[#F6EAEB] text-[#26171C] hover:bg-[#EAE1F3]'
           }`}
         >
           <Boxes className="h-4 w-4" />
@@ -564,8 +564,8 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
           onClick={() => setActiveTab('orders')}
           className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
             activeTab === 'orders'
-              ? 'bg-[#8B6BB1] text-white'
-              : 'bg-[#F4EFF8] text-[#2D2338] hover:bg-[#EAE1F3]'
+              ? 'bg-[#5B1B2E] text-white'
+              : 'bg-[#F6EAEB] text-[#26171C] hover:bg-[#EAE1F3]'
           }`}
         >
           <ShoppingBag className="h-4 w-4" />
@@ -577,8 +577,8 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
           onClick={() => setActiveTab('customers')}
           className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
             activeTab === 'customers'
-              ? 'bg-[#8B6BB1] text-white'
-              : 'bg-[#F4EFF8] text-[#2D2338] hover:bg-[#EAE1F3]'
+              ? 'bg-[#5B1B2E] text-white'
+              : 'bg-[#F6EAEB] text-[#26171C] hover:bg-[#EAE1F3]'
           }`}
         >
           <Users className="h-4 w-4" />
@@ -590,8 +590,8 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
           onClick={() => setActiveTab('offers')}
           className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
             activeTab === 'offers'
-              ? 'bg-[#8B6BB1] text-white'
-              : 'bg-[#F4EFF8] text-[#2D2338] hover:bg-[#EAE1F3]'
+              ? 'bg-[#5B1B2E] text-white'
+              : 'bg-[#F6EAEB] text-[#26171C] hover:bg-[#EAE1F3]'
           }`}
         >
           <Tag className="h-4 w-4" />
@@ -607,8 +607,8 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
           }}
           className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
             activeTab === 'settings'
-              ? 'bg-[#8B6BB1] text-white'
-              : 'bg-[#F4EFF8] text-[#2D2338] hover:bg-[#EAE1F3]'
+              ? 'bg-[#5B1B2E] text-white'
+              : 'bg-[#F6EAEB] text-[#26171C] hover:bg-[#EAE1F3]'
           }`}
         >
           <Settings className="h-4 w-4" />
@@ -648,13 +648,13 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
       {activeTab === 'products' && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-heading text-base font-extrabold text-[#2D2338]">
+            <h2 className="font-heading text-base font-extrabold text-[#26171C]">
               قائمة المنتجات ({products.length})
             </h2>
             <button
               type="button"
               onClick={openCreateModal}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#8B6BB1] px-4 text-xs font-bold text-white transition-colors hover:bg-[#74559A]"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#5B1B2E] px-4 text-xs font-bold text-white transition-colors hover:bg-[#431220]"
             >
               <Plus className="h-4 w-4" />
               <span>إضافة منتج جديد</span>
@@ -670,22 +670,22 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
               return (
                 <div
                   key={product.id}
-                  className="flex flex-col gap-4 rounded-2xl border border-[#EAE4DC] bg-white p-4 shadow-[0_6px_22px_-12px_rgba(45,35,56,0.1)] sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-4 rounded-2xl border border-[#E9DFD6] bg-white p-4 shadow-[0_6px_22px_-12px_rgba(45,35,56,0.1)] sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="flex items-center gap-3.5">
                     <img
                       src={safeImg}
                       alt={product.name}
                       referrerPolicy="no-referrer"
-                      className="h-16 w-16 shrink-0 rounded-xl bg-[#F4EFF8] object-cover"
+                      className="h-16 w-16 shrink-0 rounded-xl bg-[#F6EAEB] object-cover"
                     />
                     <div className="min-w-0">
-                      <p className="font-heading text-sm font-extrabold text-[#2D2338] line-clamp-1">
+                      <p className="font-heading text-sm font-extrabold text-[#26171C] line-clamp-1">
                         {product.name}
                       </p>
-                      <p className="mt-0.5 text-xs text-[#6C5F7A]">
+                      <p className="mt-0.5 text-xs text-[#6F5B61]">
                         {product.brand} · {CATEGORY_LABELS[product.category]} ·{' '}
-                        <span className="font-label font-bold text-[#8B6BB1] tabular-nums">
+                        <span className="font-label font-bold text-[#5B1B2E] tabular-nums">
                           {formatIQD(product.price)}
                         </span>
                       </p>
@@ -698,8 +698,8 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                       onClick={() => handleToggleBestseller(product.id)}
                       className={`font-label rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors ${
                         product.isBestseller
-                          ? 'border-[#8B6BB1] bg-[#F4EFF8] text-[#8B6BB1]'
-                          : 'border-[#EAE4DC] bg-white text-[#6C5F7A]'
+                          ? 'border-[#5B1B2E] bg-[#F6EAEB] text-[#5B1B2E]'
+                          : 'border-[#E9DFD6] bg-white text-[#6F5B61]'
                       }`}
                     >
                       {product.isBestseller ? 'الأكثر طلباً ✓' : 'تمييز كأكثر طلباً'}
@@ -721,7 +721,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                       type="button"
                       onClick={() => openEditModal(product)}
                       aria-label={`تعديل ${product.name}`}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#EAE4DC] text-[#2D2338] hover:bg-[#F4EFF8]"
+                      className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E9DFD6] text-[#26171C] hover:bg-[#F6EAEB]"
                     >
                       <Edit3 className="h-4 w-4" />
                     </button>
@@ -757,7 +757,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
         return (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-heading text-base font-extrabold text-[#2D2338]">
+              <h2 className="font-heading text-base font-extrabold text-[#26171C]">
                 سجل الطلبات المستلمة ({filteredOrders.length})
               </h2>
               <div className="flex flex-wrap items-center gap-2">
@@ -767,12 +767,12 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                   value={orderSearch}
                   onChange={(e) => setOrderSearch(sanitizeLiveInput(e.target.value, 60))}
                   placeholder="بحث برقم الطلب أو الاسم أو الهاتف..."
-                  className="h-9 rounded-xl border border-[#EAE4DC] bg-white px-3 text-xs text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
+                  className="h-9 rounded-xl border border-[#E9DFD6] bg-white px-3 text-xs text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
                 />
                 <select
                   value={orderStatusFilter}
                   onChange={(e) => setOrderStatusFilter(e.target.value as OrderStatus | 'all')}
-                  className="h-9 rounded-xl border border-[#EAE4DC] bg-white px-3 text-xs font-bold text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
+                  className="h-9 rounded-xl border border-[#E9DFD6] bg-white px-3 text-xs font-bold text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
                 >
                   <option value="all">كل الحالات</option>
                   {ORDER_STATUSES.map((st) => (
@@ -785,9 +785,9 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
             </div>
 
             {filteredOrders.length === 0 ? (
-              <div className="rounded-2xl border border-[#EAE4DC] bg-[#F4EFF8]/60 p-10 text-center">
-                <p className="font-heading text-sm font-bold text-[#2D2338]">لا توجد طلبات مطابقة</p>
-                <p className="mt-1 text-xs text-[#6C5F7A]">
+              <div className="rounded-2xl border border-[#E9DFD6] bg-[#F6EAEB]/60 p-10 text-center">
+                <p className="font-heading text-sm font-bold text-[#26171C]">لا توجد طلبات مطابقة</p>
+                <p className="mt-1 text-xs text-[#6F5B61]">
                   ستظهر هنا تلقائياً جميع الطلبات المرسلة عبر سلة التسوق.
                 </p>
               </div>
@@ -805,24 +805,24 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                   return (
                     <div
                       key={order.id}
-                      className="rounded-2xl border border-[#EAE4DC] bg-white p-4 shadow-[0_6px_22px_-12px_rgba(45,35,56,0.1)] sm:p-5"
+                      className="rounded-2xl border border-[#E9DFD6] bg-white p-4 shadow-[0_6px_22px_-12px_rgba(45,35,56,0.1)] sm:p-5"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAE4DC] pb-3">
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E9DFD6] pb-3">
                         <div>
-                          <span className="font-label text-sm font-extrabold text-[#8B6BB1] tabular-nums">
+                          <span className="font-label text-sm font-extrabold text-[#5B1B2E] tabular-nums">
                             #{order.id}
                           </span>
-                          <span className="mx-2 text-[#6C5F7A]">·</span>
-                          <span className="text-sm font-bold text-[#2D2338]">
+                          <span className="mx-2 text-[#6F5B61]">·</span>
+                          <span className="text-sm font-bold text-[#26171C]">
                             {order.customerName}
                           </span>
-                          <p className="mt-0.5 text-xs text-[#6C5F7A]">
+                          <p className="mt-0.5 text-xs text-[#6F5B61]">
                             {order.customerPhone} · {order.governorate} — {order.address}
                           </p>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2.5">
-                          <span className="font-label text-sm font-extrabold text-[#2D2338] tabular-nums">
+                          <span className="font-label text-sm font-extrabold text-[#26171C] tabular-nums">
                             {formatIQD(order.total)}
                           </span>
                           <label className="sr-only" htmlFor={`status-${order.id}`}>
@@ -834,7 +834,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                             onChange={(e) =>
                               onUpdateOrderStatus(order.id, e.target.value as OrderStatus)
                             }
-                            className="h-9 rounded-xl border border-[#EAE4DC] bg-[#F4EFF8] px-3 text-xs font-bold text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
+                            className="h-9 rounded-xl border border-[#E9DFD6] bg-[#F6EAEB] px-3 text-xs font-bold text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
                           >
                             {ORDER_STATUSES.map((st) => (
                               <option key={st} value={st}>
@@ -846,7 +846,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                             href={followUpUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="font-label inline-flex h-9 items-center gap-1 rounded-xl bg-[#2D2338] px-3 text-xs font-bold text-white hover:bg-[#413350]"
+                            className="font-label inline-flex h-9 items-center gap-1 rounded-xl bg-[#26171C] px-3 text-xs font-bold text-white hover:bg-[#413350]"
                           >
                             <MessageCircle className="h-3.5 w-3.5" />
                             <span>واتساب</span>
@@ -854,11 +854,11 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                         </div>
                       </div>
 
-                      <ul className="mt-3 space-y-1 text-xs text-[#6C5F7A]">
+                      <ul className="mt-3 space-y-1 text-xs text-[#6F5B61]">
                         {order.items.map((item, idx) => (
                           <li key={idx}>
                             • {item.productName} ({item.variantLabel}) × {item.quantity} —{' '}
-                            <span className="font-label font-semibold text-[#2D2338] tabular-nums">
+                            <span className="font-label font-semibold text-[#26171C] tabular-nums">
                               {formatIQD(item.unitPrice * item.quantity)}
                             </span>
                           </li>
@@ -878,14 +878,14 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <form
             onSubmit={handleSaveSettingsSubmit}
-            className="space-y-4 rounded-3xl border border-[#EAE4DC] bg-white p-5 shadow-[0_8px_24px_-14px_rgba(45,35,56,0.1)] sm:p-6 lg:col-span-7"
+            className="space-y-4 rounded-3xl border border-[#E9DFD6] bg-white p-5 shadow-[0_8px_24px_-14px_rgba(45,35,56,0.1)] sm:p-6 lg:col-span-7"
           >
-            <h2 className="font-heading text-base font-extrabold text-[#2D2338]">
+            <h2 className="font-heading text-base font-extrabold text-[#26171C]">
               معلومات المتجر وأجور التوصيل
             </h2>
 
             <div>
-              <label htmlFor="setting-store-name" className="block text-xs font-bold text-[#2D2338]">
+              <label htmlFor="setting-store-name" className="block text-xs font-bold text-[#26171C]">
                 اسم المتجر
               </label>
               <input
@@ -899,12 +899,12 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                     storeName: sanitizeLiveInput(e.target.value, 80),
                   })
                 }
-                className="mt-1.5 h-11 w-full rounded-xl border border-[#EAE4DC] px-3.5 text-sm text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#E9DFD6] px-3.5 text-sm text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="setting-whatsapp" className="block text-xs font-bold text-[#2D2338]">
+              <label htmlFor="setting-whatsapp" className="block text-xs font-bold text-[#26171C]">
                 رقم الواتساب لاستلام الطلبات (مع رمز الدولة بدون +)
               </label>
               <input
@@ -920,23 +920,23 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                   })
                 }
                 placeholder="9647700000000"
-                className="mt-1.5 h-11 w-full rounded-xl border border-[#EAE4DC] px-3.5 text-right text-sm tabular-nums text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#E9DFD6] px-3.5 text-right text-sm tabular-nums text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
               />
             </div>
 
             <div>
-              <p className="text-xs font-bold text-[#2D2338]">
+              <p className="text-xs font-bold text-[#26171C]">
                 أجور التوصيل حسب المحافظة (د.ع)
               </p>
               <div className="mt-2 grid max-h-72 grid-cols-1 gap-2.5 overflow-y-auto pl-1 sm:grid-cols-2">
                 {Object.entries(settingsDraft.deliveryFees).map(([gov, fee]) => (
                   <div
                     key={gov}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-[#EAE4DC] bg-[#F4EFF8]/50 px-3 py-2"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-[#E9DFD6] bg-[#F6EAEB]/50 px-3 py-2"
                   >
                     <label
                       htmlFor={`fee-${gov}`}
-                      className="text-xs font-bold text-[#2D2338]"
+                      className="text-xs font-bold text-[#26171C]"
                     >
                       {gov}
                     </label>
@@ -956,7 +956,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                           },
                         })
                       }
-                      className="h-8 w-24 rounded-lg border border-[#EAE4DC] bg-white px-2 text-left text-xs font-bold tabular-nums text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
+                      className="h-8 w-24 rounded-lg border border-[#E9DFD6] bg-white px-2 text-left text-xs font-bold tabular-nums text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
                     />
                   </div>
                 ))}
@@ -970,7 +970,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
             <div className="flex items-center gap-3 pt-2">
               <button
                 type="submit"
-                className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#8B6BB1] px-6 text-xs font-bold text-white transition-colors hover:bg-[#74559A]"
+                className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#5B1B2E] px-6 text-xs font-bold text-white transition-colors hover:bg-[#431220]"
               >
                 <Check className="h-4 w-4" />
                 <span>حفظ الإعدادات</span>
@@ -986,17 +986,17 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
           {/* Change Passcode Card (Requires Re-Verification of Current Passcode) */}
           <form
             onSubmit={handleChangePasscode}
-            className="h-fit space-y-4 rounded-3xl border border-[#EAE4DC] bg-white p-5 shadow-[0_8px_24px_-14px_rgba(45,35,56,0.1)] sm:p-6 lg:col-span-5"
+            className="h-fit space-y-4 rounded-3xl border border-[#E9DFD6] bg-white p-5 shadow-[0_8px_24px_-14px_rgba(45,35,56,0.1)] sm:p-6 lg:col-span-5"
           >
             <div className="flex items-center gap-2">
-              <KeyRound className="h-5 w-5 text-[#8B6BB1]" />
-              <h2 className="font-heading text-base font-extrabold text-[#2D2338]">
+              <KeyRound className="h-5 w-5 text-[#5B1B2E]" />
+              <h2 className="font-heading text-base font-extrabold text-[#26171C]">
                 تغيير رمز الدخول السري
               </h2>
             </div>
 
             <div>
-              <label htmlFor="current-passcode" className="block text-xs font-bold text-[#2D2338]">
+              <label htmlFor="current-passcode" className="block text-xs font-bold text-[#26171C]">
                 رمز الدخول الحالي *
               </label>
               <input
@@ -1007,12 +1007,12 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                 value={currentPasscode}
                 onChange={(e) => setCurrentPasscode(e.target.value)}
                 placeholder="أدخلي الرمز الحالي للتحقق"
-                className="mt-1.5 h-11 w-full rounded-xl border border-[#EAE4DC] px-3.5 text-sm font-bold text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#E9DFD6] px-3.5 text-sm font-bold text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="new-passcode" className="block text-xs font-bold text-[#2D2338]">
+              <label htmlFor="new-passcode" className="block text-xs font-bold text-[#26171C]">
                 الرمز الجديد ({MIN_PASSCODE_LENGTH} أحرف أو أرقام على الأقل) *
               </label>
               <input
@@ -1023,12 +1023,12 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                 value={newPasscode}
                 onChange={(e) => setNewPasscode(e.target.value)}
                 placeholder="أدخلي الرمز الجديد"
-                className="mt-1.5 h-11 w-full rounded-xl border border-[#EAE4DC] px-3.5 text-sm font-bold text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#E9DFD6] px-3.5 text-sm font-bold text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="new-passcode-confirm" className="block text-xs font-bold text-[#2D2338]">
+              <label htmlFor="new-passcode-confirm" className="block text-xs font-bold text-[#26171C]">
                 تأكيد الرمز الجديد *
               </label>
               <input
@@ -1039,7 +1039,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                 value={newPasscodeConfirm}
                 onChange={(e) => setNewPasscodeConfirm(e.target.value)}
                 placeholder="أعيدي كتابة الرمز الجديد"
-                className="mt-1.5 h-11 w-full rounded-xl border border-[#EAE4DC] px-3.5 text-sm font-bold text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#E9DFD6] px-3.5 text-sm font-bold text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
               />
             </div>
 
@@ -1056,7 +1056,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
             <button
               type="submit"
               disabled={isUpdatingPasscode}
-              className="h-11 w-full rounded-xl bg-[#2D2338] text-xs font-bold text-white transition-colors hover:bg-[#413350] disabled:opacity-50"
+              className="h-11 w-full rounded-xl bg-[#26171C] text-xs font-bold text-white transition-colors hover:bg-[#413350] disabled:opacity-50"
             >
               {isUpdatingPasscode ? 'جارٍ التحديث...' : 'تحديث رمز الدخول'}
             </button>
@@ -1067,21 +1067,21 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
       {/* PRODUCT ADD/EDIT MODAL */}
       {editingProduct && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#2D2338]/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#26171C]/60 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           aria-label={isCreatingNew ? 'إضافة منتج جديد' : 'تعديل المنتج'}
         >
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl sm:p-7">
-            <div className="flex items-center justify-between border-b border-[#EAE4DC] pb-4">
-              <h3 className="font-heading text-lg font-extrabold text-[#2D2338]">
+            <div className="flex items-center justify-between border-b border-[#E9DFD6] pb-4">
+              <h3 className="font-heading text-lg font-extrabold text-[#26171C]">
                 {isCreatingNew ? 'إضافة منتج جديد' : 'تعديل بيانات المنتج'}
               </h3>
               <button
                 type="button"
                 onClick={() => setEditingProduct(null)}
                 aria-label="إغلاق نموذج المنتج"
-                className="flex h-10 w-10 items-center justify-center rounded-full text-[#6C5F7A] hover:bg-[#F4EFF8]"
+                className="flex h-10 w-10 items-center justify-center rounded-full text-[#6F5B61] hover:bg-[#F6EAEB]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1090,7 +1090,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
             <form onSubmit={handleSaveProductForm} className="mt-5 space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="prod-name" className="block text-xs font-bold text-[#2D2338]">
+                  <label htmlFor="prod-name" className="block text-xs font-bold text-[#26171C]">
                     اسم المنتج *
                   </label>
                   <input
@@ -1104,12 +1104,12 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                         name: sanitizeLiveInput(e.target.value, 100),
                       })
                     }
-                    className="mt-1 h-11 w-full rounded-xl border border-[#EAE4DC] px-3 text-sm text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
+                    className="mt-1 h-11 w-full rounded-xl border border-[#E9DFD6] px-3 text-sm text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="prod-brand" className="block text-xs font-bold text-[#2D2338]">
+                  <label htmlFor="prod-brand" className="block text-xs font-bold text-[#26171C]">
                     الماركة
                   </label>
                   <input
@@ -1123,12 +1123,12 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                         brand: sanitizeLiveInput(e.target.value, 60),
                       })
                     }
-                    className="mt-1 h-11 w-full rounded-xl border border-[#EAE4DC] px-3 text-sm text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
+                    className="mt-1 h-11 w-full rounded-xl border border-[#E9DFD6] px-3 text-sm text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="prod-category" className="block text-xs font-bold text-[#2D2338]">
+                  <label htmlFor="prod-category" className="block text-xs font-bold text-[#26171C]">
                     الفئة
                   </label>
                   <select
@@ -1140,7 +1140,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                         category: e.target.value as ProductCategory,
                       })
                     }
-                    className="mt-1 h-11 w-full rounded-xl border border-[#EAE4DC] bg-white px-3 text-sm text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
+                    className="mt-1 h-11 w-full rounded-xl border border-[#E9DFD6] bg-white px-3 text-sm text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
                   >
                     {PRODUCT_CATEGORIES.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -1152,7 +1152,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label htmlFor="prod-price" className="block text-xs font-bold text-[#2D2338]">
+                    <label htmlFor="prod-price" className="block text-xs font-bold text-[#26171C]">
                       السعر (د.ع) *
                     </label>
                     <input
@@ -1168,11 +1168,11 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                           price: Math.max(0, Math.min(50000000, Number(e.target.value) || 0)),
                         })
                       }
-                      className="mt-1 h-11 w-full rounded-xl border border-[#EAE4DC] px-3 text-sm tabular-nums text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
+                      className="mt-1 h-11 w-full rounded-xl border border-[#E9DFD6] px-3 text-sm tabular-nums text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label htmlFor="prod-old-price" className="block text-xs font-bold text-[#2D2338]">
+                    <label htmlFor="prod-old-price" className="block text-xs font-bold text-[#26171C]">
                       السعر السابق (اختياري)
                     </label>
                     <input
@@ -1190,13 +1190,13 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                             : undefined,
                         })
                       }
-                      className="mt-1 h-11 w-full rounded-xl border border-[#EAE4DC] px-3 text-sm tabular-nums text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
+                      className="mt-1 h-11 w-full rounded-xl border border-[#E9DFD6] px-3 text-sm tabular-nums text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
                     />
                   </div>
                 </div>
                 <div className="grid grid-cols-3 gap-2 sm:col-span-2">
                   <div>
-                    <label htmlFor="prod-sku" className="block text-xs font-bold text-[#2D2338]">
+                    <label htmlFor="prod-sku" className="block text-xs font-bold text-[#26171C]">
                       رمز المنتج (SKU)
                     </label>
                     <input
@@ -1211,11 +1211,11 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                         })
                       }
                       placeholder="AU-SK-001"
-                      className="mt-1 h-11 w-full rounded-xl border border-[#EAE4DC] px-3 text-xs uppercase text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
+                      className="mt-1 h-11 w-full rounded-xl border border-[#E9DFD6] px-3 text-xs uppercase text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label htmlFor="prod-stock" className="block text-xs font-bold text-[#2D2338]">
+                    <label htmlFor="prod-stock" className="block text-xs font-bold text-[#26171C]">
                       الكمية في المخزون
                     </label>
                     <input
@@ -1232,11 +1232,11 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                           inStock: qty > 0,
                         });
                       }}
-                      className="mt-1 h-11 w-full rounded-xl border border-[#EAE4DC] px-3 text-xs tabular-nums text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
+                      className="mt-1 h-11 w-full rounded-xl border border-[#E9DFD6] px-3 text-xs tabular-nums text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label htmlFor="prod-expiry" className="block text-xs font-bold text-[#2D2338]">
+                    <label htmlFor="prod-expiry" className="block text-xs font-bold text-[#26171C]">
                       تاريخ انتهاء الصلاحية
                     </label>
                     <input
@@ -1249,16 +1249,16 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                           expiryDate: e.target.value || undefined,
                         })
                       }
-                      className="mt-1 h-11 w-full rounded-xl border border-[#EAE4DC] px-3 text-xs text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
+                      className="mt-1 h-11 w-full rounded-xl border border-[#E9DFD6] px-3 text-xs text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Skin/Hair Types & Concerns Tags */}
-              <div className="space-y-3 rounded-2xl bg-[#F4EFF8]/50 p-4">
+              <div className="space-y-3 rounded-2xl bg-[#F6EAEB]/50 p-4">
                 <div>
-                  <p className="text-xs font-extrabold text-[#2D2338]">نوع البشرة أو الشعر المناسب</p>
+                  <p className="text-xs font-extrabold text-[#26171C]">نوع البشرة أو الشعر المناسب</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {SKIN_HAIR_TYPES.map((type) => {
                       const active = (editingProduct.skinTypes ?? []).includes(type);
@@ -1275,8 +1275,8 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                           }}
                           className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold ${
                             active
-                              ? 'border-[#8B6BB1] bg-[#8B6BB1] text-white'
-                              : 'border-[#EAE4DC] bg-white text-[#2D2338]'
+                              ? 'border-[#5B1B2E] bg-[#5B1B2E] text-white'
+                              : 'border-[#E9DFD6] bg-white text-[#26171C]'
                           }`}
                         >
                           {type}
@@ -1287,7 +1287,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                 </div>
 
                 <div>
-                  <p className="text-xs font-extrabold text-[#2D2338]">الاحتياج والهدف</p>
+                  <p className="text-xs font-extrabold text-[#26171C]">الاحتياج والهدف</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {BEAUTY_CONCERNS.map((concern) => {
                       const active = (editingProduct.concerns ?? []).includes(concern);
@@ -1304,8 +1304,8 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                           }}
                           className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold ${
                             active
-                              ? 'border-[#2D2338] bg-[#2D2338] text-white'
-                              : 'border-[#EAE4DC] bg-white text-[#2D2338]'
+                              ? 'border-[#26171C] bg-[#26171C] text-white'
+                              : 'border-[#E9DFD6] bg-white text-[#26171C]'
                           }`}
                         >
                           {concern}
@@ -1317,7 +1317,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
               </div>
 
               <div>
-                <label htmlFor="prod-desc" className="block text-xs font-bold text-[#2D2338]">
+                <label htmlFor="prod-desc" className="block text-xs font-bold text-[#26171C]">
                   الوصف الكامل *
                 </label>
                 <textarea
@@ -1331,22 +1331,22 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                       description: sanitizeLiveInput(e.target.value, 800),
                     })
                   }
-                  className="mt-1 w-full rounded-xl border border-[#EAE4DC] p-3 text-sm text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-[#E9DFD6] p-3 text-sm text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
                 />
               </div>
 
               {/* Images: Validated JPEG/PNG/WEBP upload (max 2MB) or HTTPS URL */}
-              <div className="space-y-3 rounded-2xl bg-[#F4EFF8]/70 p-4">
+              <div className="space-y-3 rounded-2xl bg-[#F6EAEB]/70 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <span className="text-xs font-extrabold text-[#2D2338]">
+                    <span className="text-xs font-extrabold text-[#26171C]">
                       صور المنتج
                     </span>
-                    <p className="text-[11px] text-[#6C5F7A]">
+                    <p className="text-[11px] text-[#6F5B61]">
                       JPG / PNG / WEBP فقط · الحد الأقصى 2 ميجابايت
                     </p>
                   </div>
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#8B6BB1]/25 bg-white px-3 py-1.5 text-xs font-bold text-[#8B6BB1] hover:bg-[#F4EFF8]">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#5B1B2E]/25 bg-white px-3 py-1.5 text-xs font-bold text-[#5B1B2E] hover:bg-[#F6EAEB]">
                     <Upload className="h-3.5 w-3.5" />
                     <span>رفع صورة من الجهاز</span>
                     <input
@@ -1368,12 +1368,12 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                       setImageError(null);
                     }}
                     placeholder="أو الصقي رابط صورة آمن (https://...)"
-                    className="h-10 flex-1 rounded-xl border border-[#EAE4DC] bg-white px-3 text-xs text-[#2D2338] focus:border-[#8B6BB1] focus:outline-none"
+                    className="h-10 flex-1 rounded-xl border border-[#E9DFD6] bg-white px-3 text-xs text-[#26171C] focus:border-[#5B1B2E] focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={handleAddImageUrl}
-                    className="rounded-xl bg-[#2D2338] px-4 text-xs font-bold text-white"
+                    className="rounded-xl bg-[#26171C] px-4 text-xs font-bold text-white"
                   >
                     إضافة
                   </button>
@@ -1387,7 +1387,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                   {editingProduct.images.map((img, idx) => (
                     <div
                       key={idx}
-                      className="relative h-16 w-16 overflow-hidden rounded-xl border border-[#EAE4DC] bg-white"
+                      className="relative h-16 w-16 overflow-hidden rounded-xl border border-[#E9DFD6] bg-white"
                     >
                       {isSafeRenderableImageSrc(img) && (
                         <img
@@ -1401,7 +1401,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                         type="button"
                         onClick={() => handleRemoveImageAt(idx)}
                         aria-label={`حذف صورة ${idx + 1}`}
-                        className="absolute top-0.5 left-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#2D2338]/80 text-white"
+                        className="absolute top-0.5 left-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#26171C]/80 text-white"
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -1411,25 +1411,25 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
               </div>
 
               {/* Variants (Sizes or Shades) */}
-              <div className="space-y-3 rounded-2xl bg-[#F4EFF8]/70 p-4">
-                <p className="text-xs font-extrabold text-[#2D2338]">
+              <div className="space-y-3 rounded-2xl bg-[#F6EAEB]/70 p-4">
+                <p className="text-xs font-extrabold text-[#26171C]">
                   الأحجام أو الدرجات المتوفرة
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {editingProduct.variants.map((v, i) => (
                     <div
                       key={i}
-                      className="inline-flex items-center gap-2 rounded-lg border border-[#EAE4DC] bg-white px-3 py-1.5 text-xs font-bold text-[#2D2338]"
+                      className="inline-flex items-center gap-2 rounded-lg border border-[#E9DFD6] bg-white px-3 py-1.5 text-xs font-bold text-[#26171C]"
                     >
                       {v.colorHex && (
                         <span
-                          className="h-3 w-3 rounded-full border border-[#2D2338]/20"
+                          className="h-3 w-3 rounded-full border border-[#26171C]/20"
                           style={{ backgroundColor: v.colorHex }}
                         />
                       )}
                       <span>{v.label}</span>
                       {v.priceDelta ? (
-                        <span className="font-label text-[#8B6BB1] tabular-nums">
+                        <span className="font-label text-[#5B1B2E] tabular-nums">
                           (+{formatIQD(v.priceDelta)})
                         </span>
                       ) : null}
@@ -1451,7 +1451,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                     value={variantLabelInput}
                     onChange={(e) => setVariantLabelInput(sanitizeLiveInput(e.target.value, 40))}
                     placeholder="الاسم (مثال: 100 مل)"
-                    className="h-10 rounded-xl border border-[#EAE4DC] bg-white px-3 text-xs sm:col-span-2"
+                    className="h-10 rounded-xl border border-[#E9DFD6] bg-white px-3 text-xs sm:col-span-2"
                   />
                   <input
                     type="text"
@@ -1459,7 +1459,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                     value={variantColorInput}
                     onChange={(e) => setVariantColorInput(e.target.value.slice(0, 7))}
                     placeholder="لون اختياري #9E3B59"
-                    className="h-10 rounded-xl border border-[#EAE4DC] bg-white px-3 text-xs"
+                    className="h-10 rounded-xl border border-[#E9DFD6] bg-white px-3 text-xs"
                   />
                   <div className="flex gap-1.5">
                     <input
@@ -1467,12 +1467,12 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                       value={variantDeltaInput}
                       onChange={(e) => setVariantDeltaInput(e.target.value)}
                       placeholder="فارق السعر"
-                      className="h-10 w-full rounded-xl border border-[#EAE4DC] bg-white px-2.5 text-xs tabular-nums"
+                      className="h-10 w-full rounded-xl border border-[#E9DFD6] bg-white px-2.5 text-xs tabular-nums"
                     />
                     <button
                       type="button"
                       onClick={handleAddVariant}
-                      className="shrink-0 rounded-xl bg-[#8B6BB1] px-3 text-xs font-bold text-white"
+                      className="shrink-0 rounded-xl bg-[#5B1B2E] px-3 text-xs font-bold text-white"
                     >
                       +
                     </button>
@@ -1481,9 +1481,9 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
               </div>
 
               {/* Fragrance Notes or Key Ingredients */}
-              <div className="space-y-3 rounded-2xl bg-[#F4EFF8]/70 p-4">
+              <div className="space-y-3 rounded-2xl bg-[#F6EAEB]/70 p-4">
                 <div className="flex items-center gap-3">
-                  <span className="text-xs font-extrabold text-[#2D2338]">
+                  <span className="text-xs font-extrabold text-[#26171C]">
                     نوع التفاصيل الثلاثية:
                   </span>
                   <button
@@ -1493,8 +1493,8 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                     }
                     className={`rounded-lg px-3 py-1 text-xs font-bold ${
                       editingProduct.detailsType === 'notes'
-                        ? 'bg-[#8B6BB1] text-white'
-                        : 'bg-white text-[#2D2338]'
+                        ? 'bg-[#5B1B2E] text-white'
+                        : 'bg-white text-[#26171C]'
                     }`}
                   >
                     نوتات عطرية
@@ -1506,8 +1506,8 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                     }
                     className={`rounded-lg px-3 py-1 text-xs font-bold ${
                       editingProduct.detailsType === 'ingredients'
-                        ? 'bg-[#8B6BB1] text-white'
-                        : 'bg-white text-[#2D2338]'
+                        ? 'bg-[#5B1B2E] text-white'
+                        : 'bg-white text-[#26171C]'
                     }`}
                   >
                     مكونات فعالة
@@ -1531,7 +1531,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                         })
                       }
                       placeholder="النوتات العليا"
-                      className="h-10 rounded-xl border border-[#EAE4DC] bg-white px-3 text-xs"
+                      className="h-10 rounded-xl border border-[#E9DFD6] bg-white px-3 text-xs"
                     />
                     <input
                       type="text"
@@ -1548,7 +1548,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                         })
                       }
                       placeholder="قلب العطر"
-                      className="h-10 rounded-xl border border-[#EAE4DC] bg-white px-3 text-xs"
+                      className="h-10 rounded-xl border border-[#E9DFD6] bg-white px-3 text-xs"
                     />
                     <input
                       type="text"
@@ -1565,7 +1565,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                         })
                       }
                       placeholder="القاعدة العطرية"
-                      className="h-10 rounded-xl border border-[#EAE4DC] bg-white px-3 text-xs"
+                      className="h-10 rounded-xl border border-[#E9DFD6] bg-white px-3 text-xs"
                     />
                   </div>
                 ) : (
@@ -1585,7 +1585,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                         })
                       }
                       placeholder="المكون الأول"
-                      className="h-10 rounded-xl border border-[#EAE4DC] bg-white px-3 text-xs"
+                      className="h-10 rounded-xl border border-[#E9DFD6] bg-white px-3 text-xs"
                     />
                     <input
                       type="text"
@@ -1602,7 +1602,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                         })
                       }
                       placeholder="المكون الثاني"
-                      className="h-10 rounded-xl border border-[#EAE4DC] bg-white px-3 text-xs"
+                      className="h-10 rounded-xl border border-[#E9DFD6] bg-white px-3 text-xs"
                     />
                     <input
                       type="text"
@@ -1619,7 +1619,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                         })
                       }
                       placeholder="المكون الثالث"
-                      className="h-10 rounded-xl border border-[#EAE4DC] bg-white px-3 text-xs"
+                      className="h-10 rounded-xl border border-[#E9DFD6] bg-white px-3 text-xs"
                     />
                   </div>
                 )}
@@ -1628,7 +1628,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
               {/* Aura Tip & Usage Method */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="prod-aura-tip" className="block text-xs font-bold text-[#2D2338]">
+                  <label htmlFor="prod-aura-tip" className="block text-xs font-bold text-[#26171C]">
                     نصيحة أورا (تظهر في صفحة المنتج)
                   </label>
                   <textarea
@@ -1643,11 +1643,11 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                       })
                     }
                     placeholder="نصيحة دافئة وقصيرة لاستخدام المنتج..."
-                    className="mt-1 w-full rounded-xl border border-[#EAE4DC] p-2.5 text-xs focus:border-[#8B6BB1] focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-[#E9DFD6] p-2.5 text-xs focus:border-[#5B1B2E] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label htmlFor="prod-usage" className="block text-xs font-bold text-[#2D2338]">
+                  <label htmlFor="prod-usage" className="block text-xs font-bold text-[#26171C]">
                     طريقة الاستخدام (للبشرة والمكياج)
                   </label>
                   <textarea
@@ -1662,13 +1662,13 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                       })
                     }
                     placeholder="مثال: ضعي 3 قطرات على بشرة نظيفة..."
-                    className="mt-1 w-full rounded-xl border border-[#EAE4DC] p-2.5 text-xs focus:border-[#8B6BB1] focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-[#E9DFD6] p-2.5 text-xs focus:border-[#5B1B2E] focus:outline-none"
                   />
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-4">
-                <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-[#2D2338]">
+                <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-[#26171C]">
                   <input
                     type="checkbox"
                     checked={editingProduct.isBestseller}
@@ -1678,11 +1678,11 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                         isBestseller: e.target.checked,
                       })
                     }
-                    className="h-4 w-4 accent-[#8B6BB1]"
+                    className="h-4 w-4 accent-[#5B1B2E]"
                   />
                   <span>الأكثر طلباً</span>
                 </label>
-                <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-[#2D2338]">
+                <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-[#26171C]">
                   <input
                     type="checkbox"
                     checked={Boolean(editingProduct.isGiftSuitable)}
@@ -1692,11 +1692,11 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                         isGiftSuitable: e.target.checked,
                       })
                     }
-                    className="h-4 w-4 accent-[#8B6BB1]"
+                    className="h-4 w-4 accent-[#5B1B2E]"
                   />
                   <span>مناسب للهدايا</span>
                 </label>
-                <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-[#2D2338]">
+                <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-[#26171C]">
                   <input
                     type="checkbox"
                     checked={editingProduct.inStock}
@@ -1706,7 +1706,7 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                         inStock: e.target.checked,
                       })
                     }
-                    className="h-4 w-4 accent-[#8B6BB1]"
+                    className="h-4 w-4 accent-[#5B1B2E]"
                   />
                   <span>متوفر في المخزون</span>
                 </label>
@@ -1716,17 +1716,17 @@ const AdminPanelContent: React.FC<AdminPanelContentProps> = ({
                 <p className="text-xs font-bold text-rose-700">{productFormError}</p>
               )}
 
-              <div className="flex items-center justify-end gap-3 border-t border-[#EAE4DC] pt-4">
+              <div className="flex items-center justify-end gap-3 border-t border-[#E9DFD6] pt-4">
                 <button
                   type="button"
                   onClick={() => setEditingProduct(null)}
-                  className="rounded-xl border border-[#EAE4DC] px-5 py-2.5 text-xs font-bold text-[#2D2338] hover:bg-[#F4EFF8]"
+                  className="rounded-xl border border-[#E9DFD6] px-5 py-2.5 text-xs font-bold text-[#26171C] hover:bg-[#F6EAEB]"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-[#8B6BB1] px-6 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#74559A]"
+                  className="rounded-xl bg-[#5B1B2E] px-6 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#431220]"
                 >
                   {isCreatingNew ? 'إضافة المنتج' : 'حفظ التعديلات'}
                 </button>

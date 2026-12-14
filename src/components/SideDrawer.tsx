@@ -1,15 +1,18 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   Compass,
   Heart,
   Home,
+  Info,
   Lock,
   MessageCircle,
+  Package,
   ShoppingBag,
   X,
 } from 'lucide-react';
-import { AppView, CategoryId } from '../types';
+import { AppView, CategoryId, InfoPageId } from '../types';
 import { buildWhatsAppInquiryUrl, CATEGORY_LABELS } from '../utils/storeLogic';
+import { AuraBrandLogo } from './AuraBrandLogo';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface SideDrawerProps {
@@ -19,6 +22,7 @@ interface SideDrawerProps {
   onClose: () => void;
   onNavigate: (view: AppView) => void;
   onSelectCategory: (category: CategoryId) => void;
+  onOpenInfoPage: (page: InfoPageId) => void;
 }
 
 const QUICK_CATEGORIES: CategoryId[] = [
@@ -29,6 +33,13 @@ const QUICK_CATEGORIES: CategoryId[] = [
   'gifts',
 ];
 
+const INFO_LINKS: { id: InfoPageId; label: string }[] = [
+  { id: 'about', label: 'قصة أورا وفلسفتنا' },
+  { id: 'shipping', label: 'التوصيل لمحافظات العراق' },
+  { id: 'returns', label: 'الاستبدال والاسترجاع' },
+  { id: 'faq', label: 'الأسئلة الشائعة' },
+];
+
 export const SideDrawer: React.FC<SideDrawerProps> = ({
   isOpen,
   storeName,
@@ -36,119 +47,74 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
   onClose,
   onNavigate,
   onSelectCategory,
+  onOpenInfoPage,
 }) => {
-  const [logoError, setLogoError] = useState(false);
-
   if (!isOpen) return null;
-
-  const shortBrand = storeName.split('—')[0]?.trim() || 'أورا';
-  const subtitle =
-    storeName.split('—')[1]?.trim() || 'عطور ومستحضرات تجميل وعناية يومية';
-  const whatsappSupportUrl = buildWhatsAppInquiryUrl(whatsappNumber, storeName);
 
   const navigateAndClose = (view: AppView) => {
     onNavigate(view);
     onClose();
   };
 
-  const categoryAndClose = (cat: CategoryId) => {
-    onSelectCategory(cat);
+  const selectCategoryAndClose = (category: CategoryId) => {
+    onSelectCategory(category);
     onNavigate('home');
     onClose();
   };
 
+  const whatsappUrl = buildWhatsAppInquiryUrl(whatsappNumber, storeName);
+
   return (
     <div
-      className="fixed inset-0 z-50 flex"
+      className="fixed inset-0 z-50 flex justify-start bg-[#2A1219]/50 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-label="القائمة الجانبية"
     >
-      <div
-        className="fixed inset-0 bg-[#2D2338]/45 backdrop-blur-xs"
-        onClick={onClose}
-      />
+      <div className="flex h-full w-[86%] max-w-xs flex-col bg-[#FAF6F2] shadow-2xl">
+        <div className="flex items-center justify-between border-b border-[#E9DFD6] bg-[#FFFDFB] px-5 py-4">
+          <AuraBrandLogo storeName={storeName} variant="light" size="sm" />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="إغلاق القائمة"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-[#6F5B61] transition-colors hover:bg-[#F6EAEB] hover:text-[#5B1B2E]"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
 
-      <aside className="relative z-10 flex h-full w-80 max-w-[85vw] flex-col justify-between bg-[#FAF8F5] p-5 shadow-2xl">
-        <div className="space-y-6 overflow-y-auto">
-          <div className="flex items-center justify-between border-b border-[#EAE4DC] pb-4">
-            <div className="flex items-center gap-3">
-              {!logoError ? (
-                <img
-                  src="/logo.png"
-                  alt={shortBrand}
-                  onError={() => setLogoError(true)}
-                  className="h-11 w-11 rounded-2xl border border-[#EAE4DC] bg-white object-cover shadow-xs"
-                />
-              ) : (
-                <div className="font-heading flex h-11 w-11 items-center justify-center rounded-2xl border border-[#EAE4DC] bg-[#F4EFF8] text-lg font-extrabold text-[#8B6BB1]">
-                  أ
-                </div>
-              )}
-              <div>
-                <p className="font-heading text-base font-extrabold text-[#2D2338]">
-                  {shortBrand}
-                </p>
-                <p className="text-[11px] text-[#6C5F7A]">{subtitle}</p>
-              </div>
+        <div className="flex-1 overflow-y-auto px-4 py-5 space-y-6">
+          <div>
+            <p className="font-label px-3 text-[11px] font-bold text-[#6F5B61]">
+              التنقل السريع
+            </p>
+            <div className="mt-2 space-y-1">
+              {[
+                { id: 'home' as AppView, label: 'الرئيسية', icon: Home },
+                { id: 'explore' as AppView, label: 'التسوق والبحث الذكي', icon: Compass },
+                { id: 'wishlist' as AppView, label: 'قائمة المفضلة', icon: Heart },
+                { id: 'track-order' as AppView, label: 'تتبع حالة الطلب', icon: Package },
+                { id: 'cart' as AppView, label: 'حقيبة التسوق', icon: ShoppingBag },
+              ].map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigateAndClose(item.id)}
+                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold text-[#26171C] transition-colors hover:bg-[#F6EAEB] hover:text-[#5B1B2E]"
+                  >
+                    <Icon className="h-4 w-4 text-[#5B1B2E]" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="إغلاق القائمة"
-              className="flex h-10 w-10 items-center justify-center rounded-full text-[#6C5F7A] transition-colors hover:bg-[#F4EFF8]"
-            >
-              <X className="h-5 w-5" />
-            </button>
           </div>
 
-          <nav className="space-y-1" aria-label="روابط المتجر">
-            <button
-              type="button"
-              onClick={() => navigateAndClose('home')}
-              className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-sm font-bold text-[#2D2338] transition-colors hover:bg-[#F4EFF8]"
-            >
-              <Home className="h-4 w-4 text-[#8B6BB1]" />
-              <span>الرئيسية</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateAndClose('explore')}
-              className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-sm font-bold text-[#2D2338] transition-colors hover:bg-[#F4EFF8]"
-            >
-              <Compass className="h-4 w-4 text-[#8B6BB1]" />
-              <span>استكشفي التشكيلة</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateAndClose('wishlist')}
-              className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-sm font-bold text-[#2D2338] transition-colors hover:bg-[#F4EFF8]"
-            >
-              <Heart className="h-4 w-4 text-[#8B6BB1]" />
-              <span>مفضلتكِ</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateAndClose('cart')}
-              className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-sm font-bold text-[#2D2338] transition-colors hover:bg-[#F4EFF8]"
-            >
-              <ShoppingBag className="h-4 w-4 text-[#8B6BB1]" />
-              <span>سلة مشترياتكِ</span>
-            </button>
-            <a
-              href={whatsappSupportUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={onClose}
-              className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-sm font-bold text-[#2D2338] transition-colors hover:bg-[#F4EFF8]"
-            >
-              <MessageCircle className="h-4 w-4 text-[#8B6BB1]" />
-              <span>استفسار أو متابعة طلب (واتساب)</span>
-            </a>
-          </nav>
-
-          <div className="border-t border-[#EAE4DC] pt-4">
-            <p className="font-label px-3.5 text-xs font-bold text-[#6C5F7A]">
+          <div className="border-t border-[#E9DFD6] pt-5">
+            <p className="font-label px-3 text-[11px] font-bold text-[#6F5B61]">
               أقسام أورا
             </p>
             <div className="mt-2 space-y-1">
@@ -156,30 +122,75 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
                 <button
                   key={cat}
                   type="button"
-                  onClick={() => categoryAndClose(cat)}
-                  className="block w-full rounded-2xl px-3.5 py-2.5 text-right text-sm font-semibold text-[#2D2338] transition-colors hover:bg-[#F4EFF8] hover:text-[#8B6BB1]"
+                  onClick={() => selectCategoryAndClose(cat)}
+                  className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold text-[#26171C] transition-colors hover:bg-[#F6EAEB] hover:text-[#5B1B2E]"
                 >
-                  {CATEGORY_LABELS[cat]}
+                  <span>{CATEGORY_LABELS[cat]}</span>
                 </button>
               ))}
             </div>
           </div>
+
+          <div className="border-t border-[#E9DFD6] pt-5">
+            <p className="font-label px-3 text-[11px] font-bold text-[#6F5B61]">
+              معلومات وخدمة العميلات
+            </p>
+            <div className="mt-2 space-y-1">
+              {INFO_LINKS.map((link) => (
+                <button
+                  key={link.id}
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenInfoPage(link.id);
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#6F5B61] transition-colors hover:bg-[#F6EAEB] hover:text-[#5B1B2E]"
+                >
+                  <Info className="h-3.5 w-3.5 text-[#C6A472]" />
+                  <span>{link.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="border-t border-[#E9DFD6] pt-5 space-y-2.5">
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-label flex w-full items-center justify-center gap-2 rounded-xl border border-[#E9DFD6] bg-[#FFFDFB] px-4 py-2.5 text-xs font-bold text-[#5B1B2E] transition-colors hover:bg-[#F6EAEB]"
+            >
+              <MessageCircle className="h-4 w-4 text-emerald-700" />
+              <span>استشارة أو متابعة عبر واتساب</span>
+            </a>
+
+            <PWAInstallButton />
+          </div>
         </div>
 
-        <div className="space-y-3 border-t border-[#EAE4DC] pt-4">
-          <PWAInstallButton />
-
+        {/* Discreet Owner Access */}
+        <div className="border-t border-[#E9DFD6] bg-[#FFFDFB] px-5 py-3 flex items-center justify-between">
+          <span className="font-editorial text-xs tracking-[0.18em] text-[#6F5B61]">
+            AURA BAGHDAD
+          </span>
           <button
             type="button"
             onClick={() => navigateAndClose('admin')}
-            aria-label="بوابة المالك"
-            className="flex w-full items-center justify-between rounded-xl px-3.5 py-2 text-[11px] font-medium text-[#6C5F7A]/70 transition-colors hover:bg-[#F4EFF8]/70 hover:text-[#2D2338]"
+            aria-label="دخول الإدارة"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-semibold text-[#6F5B61]/70 transition-colors hover:bg-[#F6EAEB] hover:text-[#5B1B2E]"
           >
-            <span>بوابة المالك</span>
-            <Lock className="h-3 w-3 opacity-70" />
+            <Lock className="h-3 w-3" />
+            <span>الإدارة</span>
           </button>
         </div>
-      </aside>
+      </div>
+
+      <button
+        type="button"
+        aria-label="إغلاق القائمة الجانبية"
+        onClick={onClose}
+        className="flex-1 cursor-default"
+      />
     </div>
   );
 };

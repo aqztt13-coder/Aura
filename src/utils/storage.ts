@@ -19,9 +19,7 @@ import {
   StoreSettings,
 } from '../types';
 import {
-  AdminSessionToken,
   clearLockoutState,
-  isAdminSessionValid,
   LockoutState,
   StoredAdminCredential,
 } from './crypto';
@@ -625,45 +623,23 @@ export function saveAdminLockout(state: LockoutState): void {
   writeLocalSafe(STORAGE_KEYS.adminLockout, state);
 }
 
-export function loadAdminSession(): AdminSessionToken | null {
+export function clearAdminSession(): void {
   try {
-    const raw = window.sessionStorage.getItem(STORAGE_KEYS.adminSession);
-    if (!raw) return null;
-    const parsed = safeJsonParse(raw);
-    if (
-      !isRecord(parsed) ||
-      typeof parsed.token !== 'string' ||
-      typeof parsed.createdAt !== 'number' ||
-      typeof parsed.lastActivityAt !== 'number'
-    ) {
-      return null;
-    }
-    const token: AdminSessionToken = {
-      token: parsed.token,
-      createdAt: parsed.createdAt,
-      lastActivityAt: parsed.lastActivityAt,
-    };
-    if (!isAdminSessionValid(token)) {
-      clearAdminSession();
-      return null;
-    }
-    return token;
-  } catch {
-    return null;
-  }
-}
-
-export function saveAdminSession(session: AdminSessionToken): void {
-  try {
-    window.sessionStorage.setItem(STORAGE_KEYS.adminSession, JSON.stringify(session));
+    window.sessionStorage.removeItem(STORAGE_KEYS.adminSession);
   } catch {
     // Ignore storage errors
   }
 }
 
-export function clearAdminSession(): void {
+const LEGACY_CUSTOMER_PROFILE_KEY = 'aura_customer_profile_v1';
+
+/**
+ * Removes any legacy browser-only customer profile preference without touching
+ * historical orders (aura_orders_v1) or any store/admin records.
+ */
+export function clearLegacyCustomerProfile(): void {
   try {
-    window.sessionStorage.removeItem(STORAGE_KEYS.adminSession);
+    window.localStorage.removeItem(LEGACY_CUSTOMER_PROFILE_KEY);
   } catch {
     // Ignore storage errors
   }

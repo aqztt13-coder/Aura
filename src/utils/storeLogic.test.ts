@@ -8,10 +8,12 @@ import {
   buildWhatsAppUrl,
   calculateCartTotals,
   filterAndSortProducts,
+  findVerifiedGuestOrder,
   formatIQD,
   getDiscountPercent,
   getExpiryStatus,
   getProductRatingStats,
+  normalizeIraqiPhone,
   validateCheckoutForm,
 } from './storeLogic';
 import {
@@ -294,4 +296,56 @@ test('Admin session enforces 15-minute inactivity timeout', () => {
   const session = createAdminSession(start);
   assert.equal(isAdminSessionValid(session, start + 60_000), true);
   assert.equal(isAdminSessionValid(session, start + SESSION_INACTIVITY_TIMEOUT_MS + 1), false);
+});
+
+test('Guest order tracking verifies BOTH order reference ID and normalized Iraqi phone number', () => {
+  assert.equal(normalizeIraqiPhone('0770 123 4567'), '7701234567');
+  assert.equal(normalizeIraqiPhone('+964 770-123-4567'), '7701234567');
+  assert.equal(normalizeIraqiPhone('٠٧٧٠١٢٣٤٥٦٧'), '7701234567');
+
+  const sampleOrders: Order[] = [
+    {
+      id: 'AU-4821',
+      createdAt: '2026-06-01T10:00:00.000Z',
+      customerName: 'سارة علي',
+      customerPhone: '0770 123 4567',
+      governorate: 'بغداد',
+      address: 'المنصور — شارع الأميرات',
+      items: [],
+      subtotal: 92000,
+      discount: 0,
+      deliveryFee: 5000,
+      total: 97000,
+      status: 'تم التجهيز',
+    },
+    {
+      id: 'AU-9910',
+      createdAt: '2026-06-02T10:00:00.000Z',
+      customerName: 'مريم حسن',
+      customerPhone: '07819876543',
+      governorate: 'البصرة',
+      address: 'العشار — شارع الكويت',
+      items: [],
+      subtotal: 58000,
+      discount: 0,
+      deliveryFee: 7000,
+      total: 65000,
+      status: 'قيد الانتظار',
+    },
+  ];
+
+  // Exact match with different formatting (#prefix, lowercase, +964 phone) succeeds
+  const matched = findVerifiedGuestOrder(sampleOrders, '#au-4821', '+9647701234567');
+  assert.ok(matched);
+  assert.equal(matched.id, 'AU-4821');
+
+  // Right Order ID + wrong phone MUST be rejected (prevents unauthorized viewing)
+  assert.equal(findVerifiedGuestOrder(sampleOrders, 'AU-4821', '07819876543'), null);
+
+  // Right phone + wrong Order ID MUST be rejected
+  assert.equal(findVerifiedGuestOrder(sampleOrders, 'AU-9910', '07701234567'), null);
+
+  // Empty phone or empty Order ID MUST be rejected (no order enumeration)
+  assert.equal(findVerifiedGuestOrder(sampleOrders, 'AU-4821', ''), null);
+  assert.equal(findVerifiedGuestOrder(sampleOrders, '', '07701234567'), null);
 });

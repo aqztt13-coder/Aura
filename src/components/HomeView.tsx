@@ -1,19 +1,35 @@
 import React, { useState } from 'react';
 import {
   ArrowLeft,
+  BookOpen,
   Droplets,
   Gift,
   Palette,
   Sparkles,
   SprayCan,
+  Star,
   Tag,
   Wind,
+  X,
 } from 'lucide-react';
-import { BRAND_SHOWCASE, HERO_BANNER_IMAGE } from '../data/seedProducts';
-import { CategoryId, OfferNotification, Product, ProductReview, QuickFilterId } from '../types';
+import {
+  BEAUTY_JOURNAL_ARTICLES,
+  BRAND_SHOWCASE,
+  EDITORIAL_JOURNAL_IMAGE,
+  HERO_BANNER_IMAGE,
+} from '../data/seedProducts';
+import {
+  CategoryId,
+  EditorialArticle,
+  OfferNotification,
+  Product,
+  ProductReview,
+  QuickFilterId,
+} from '../types';
 import {
   CATEGORY_LABELS,
   filterAndSortProducts,
+  formatIQD,
   getProductRatingStats,
   QUICK_FILTERS,
 } from '../utils/storeLogic';
@@ -59,123 +75,154 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onGoToExplore,
   onOpenOffers,
 }) => {
-  const [quickFilter, setQuickFilter] = useState<QuickFilterId>('all');
+  const [heroError, setHeroError] = useState(false);
+  const [journalImgError, setJournalImgError] = useState(false);
+  const [homeQuickFilter, setHomeQuickFilter] = useState<QuickFilterId>('all');
+  const [showcaseTab, setShowcaseTab] = useState<'newest' | 'gifts'>('newest');
+  const [activeArticle, setActiveArticle] = useState<EditorialArticle | null>(null);
 
-  const bestsellers = filterAndSortProducts(products, {
-    category: 'all',
-    onlyBestsellers: true,
-    sortBy: 'bestsellers',
-  });
+  const bestSellers = products.filter((p) => p.isBestseller).slice(0, 4);
+  const newArrivals = products.filter((p) => p.isNew).slice(0, 4);
+  const giftCollections = products
+    .filter((p) => p.category === 'gifts' || p.isGiftSuitable)
+    .slice(0, 4);
 
-  const newArrivals = filterAndSortProducts(products, {
-    category: 'all',
-    quickFilter: 'newest',
-    sortBy: 'newest',
-  });
-
-  const discountedOffers = filterAndSortProducts(products, {
-    category: 'all',
-    onlyOffers: true,
-    sortBy: 'featured',
-  });
-
-  const catalogProducts = filterAndSortProducts(products, {
+  const displayedCatalog = filterAndSortProducts(products, {
     category: selectedCategory,
-    quickFilter,
-    sortBy: quickFilter === 'newest' ? 'newest' : 'featured',
+    quickFilter: homeQuickFilter,
+    sortBy: homeQuickFilter === 'newest' ? 'newest' : 'featured',
   });
 
-  const showCuratedShelves = selectedCategory === 'all' && quickFilter === 'all';
   const featuredOffer = offers[0];
+  const discountedCount = products.filter(
+    (p) => p.oldPrice && p.oldPrice > p.price
+  ).length;
+  const latestReviews = reviews.slice(0, 3);
 
-  const renderCard = (product: Product) => {
-    const rating = getProductRatingStats(product.id, reviews);
-    return (
-      <ProductCard
-        key={product.id}
-        product={product}
-        isWishlisted={wishlistIds.includes(product.id)}
-        ratingAverage={rating.average}
-        ratingCount={rating.count}
-        onToggleWishlist={onToggleWishlist}
-        onOpenProduct={onOpenProduct}
-        onQuickAdd={onQuickAdd}
-      />
-    );
-  };
+  const renderProductGrid = (items: Product[]) => (
+    <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
+      {items.map((product) => {
+        const stats = getProductRatingStats(product.id, reviews);
+        return (
+          <ProductCard
+            key={product.id}
+            product={product}
+            isWishlisted={wishlistIds.includes(product.id)}
+            ratingAverage={stats.average}
+            ratingCount={stats.count}
+            onToggleWishlist={onToggleWishlist}
+            onOpenProduct={onOpenProduct}
+            onQuickAdd={onQuickAdd}
+          />
+        );
+      })}
+    </div>
+  );
+
+  const articleRecommendedProducts = activeArticle
+    ? activeArticle.recommendedProductIds
+        .map((id) => products.find((p) => p.id === id))
+        .filter((p): p is Product => Boolean(p))
+    : [];
 
   return (
-    <div className="space-y-12 pb-8 md:space-y-16">
-      {/* Calm Warm Marble & Lavender Dew Hero Banner */}
-      <section className="overflow-hidden rounded-3xl border border-[#EAE4DC] bg-gradient-to-bl from-[#F4EFF8] via-[#FAF8F5] to-[#F4EFF8]/70 shadow-[0_12px_36px_-18px_rgba(45,35,56,0.12)]">
+    <div className="space-y-14 pb-8 md:space-y-20">
+      {/* 1. Promotional Luxury Hero Campaign */}
+      <section className="overflow-hidden rounded-3xl border border-[#E9DFD6] bg-gradient-to-l from-[#F5EEE6] via-[#FAF6F2] to-[#F6EAEB]/75">
         <div className="grid grid-cols-1 items-stretch lg:grid-cols-12">
-          <div className="flex flex-col justify-center p-6 sm:p-9 lg:col-span-6 lg:p-14">
-            <span className="font-label text-xs font-bold tracking-wide text-[#8B6BB1]">
-              دلّلي نفسكِ اليوم
-            </span>
-            <h1 className="font-heading mt-3 text-2xl font-extrabold leading-snug text-[#2D2338] sm:text-4xl lg:text-[42px] lg:leading-[1.2] [text-wrap:balance]">
-              أورا.. روتينكِ اليومي للراحة والجمال
+          <div className="flex flex-col justify-center p-7 sm:p-10 lg:col-span-6 lg:p-14">
+            <div className="flex items-center gap-3">
+              <span className="h-px w-8 bg-[#C6A472]" aria-hidden="true" />
+              <span
+                dir="ltr"
+                className="font-editorial text-xs font-semibold tracking-[0.26em] text-[#5B1B2E]"
+              >
+                MAISON AURA
+              </span>
+            </div>
+
+            <h1 className="font-heading mt-4 text-3xl font-extrabold leading-[1.2] text-[#26171C] sm:text-4xl lg:text-[46px]">
+              أورا.. فخامة الجمال الهادئ كل يوم
             </h1>
-            <p className="mt-4 max-w-xl text-sm leading-relaxed text-[#6C5F7A] sm:text-base">
-              عطور هادئة ومستحضرات عناية بالبشرة والشعر ومكياج يومي مختار بعناية، مع توصيل مريح لجميع محافظات العراق والدفع عند الاستلام.
+
+            <p className="mt-4 max-w-lg text-sm leading-relaxed text-[#6F5B61] sm:text-base">
+              عطور نسائية راقية، ومستحضرات عناية بالبشرة والشعر ومكياج يومي بتركيبات متوازنة،
+              مع توصيل مريح لجميع محافظات العراق والدفع عند الاستلام.
             </p>
+
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={() => onGoToExplore('all')}
-                className="font-label inline-flex min-h-[46px] items-center gap-2 rounded-2xl bg-[#8B6BB1] px-7 py-3 text-sm font-bold text-white shadow-sm shadow-[#8B6BB1]/20 transition-all duration-200 hover:bg-[#74559A] active:scale-[0.98] whitespace-nowrap shrink-0"
+                className="font-label inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#5B1B2E] px-7 py-3 text-sm font-bold text-[#FAF6F2] transition-all duration-200 hover:bg-[#431220] active:scale-[0.98] whitespace-nowrap shrink-0"
               >
                 <span>اكتشفي التشكيلة</span>
-                <ArrowLeft className="h-4 w-4" />
+                <ArrowLeft className="h-4 w-4 text-[#EFE5D4]" />
               </button>
+
               <button
                 type="button"
-                onClick={() => onGoToExplore('offers')}
-                className="font-label inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl border border-[#EAE4DC] bg-white px-5 py-3 text-sm font-bold text-[#2D2338] transition-all duration-200 hover:border-[#8B6BB1]/40 hover:bg-[#F4EFF8]/50 active:scale-[0.98] whitespace-nowrap shrink-0"
+                onClick={() => onGoToExplore('gifts')}
+                className="font-label inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[#E9DFD6] bg-[#FFFDFB] px-5 py-3 text-sm font-bold text-[#26171C] transition-colors hover:border-[#C6A472] hover:text-[#5B1B2E] whitespace-nowrap shrink-0"
               >
-                <Tag className="h-4 w-4 text-[#8B6BB1]" />
-                <span>العروض الحالية</span>
+                <Gift className="h-4 w-4 text-[#C6A472]" />
+                <span>بوكسات الهدايا</span>
               </button>
+            </div>
+
+            {/* Quiet Trust Markers — Unboxed Metadata */}
+            <div className="font-label mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#E9DFD6] pt-5 text-xs text-[#6F5B61]">
+              <span>توصيل لجميع محافظات العراق</span>
+              <span aria-hidden="true" className="text-[#C6A472]">·</span>
+              <span>الدفع عند الاستلام</span>
+              <span aria-hidden="true" className="text-[#C6A472]">·</span>
+              <span>مكونات شفافة وتغليف فاخر</span>
             </div>
           </div>
 
-          <div className="relative aspect-[16/9] w-full overflow-hidden lg:col-span-6 lg:aspect-auto lg:min-h-[380px]">
-            <img
-              src={HERO_BANNER_IMAGE}
-              alt="أورا.. روتينكِ اليومي للراحة والجمال"
-              referrerPolicy="no-referrer"
-              className="h-full w-full object-cover"
-            />
+          <div className="relative min-h-[260px] overflow-hidden bg-[#F5EEE6] sm:min-h-[340px] lg:col-span-6 lg:min-h-full">
+            {!heroError ? (
+              <img
+                src={HERO_BANNER_IMAGE}
+                alt="مجموعة أورا الفاخرة للعطور ومستحضرات العناية"
+                referrerPolicy="no-referrer"
+                onError={() => setHeroError(true)}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div className="flex h-full min-h-[260px] w-full items-center justify-center bg-gradient-to-br from-[#F6EAEB] to-[#F5EEE6]">
+                <span className="font-editorial text-2xl tracking-[0.25em] text-[#5B1B2E]">
+                  AURA
+                </span>
+              </div>
+            )}
           </div>
         </div>
       </section>
 
-      {/* Circular Categories Filter (Perfumes, Skincare, Haircare, Makeup, Gifts) */}
-      <section aria-labelledby="categories-heading">
-        <div className="flex items-center justify-between gap-4">
+      {/* 2. Shop by Category */}
+      <section aria-labelledby="categories-heading" className="space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
+            <p
+              dir="ltr"
+              className="font-editorial text-xs font-semibold tracking-[0.22em] text-[#C6A472]"
+            >
+              SHOP BY CATEGORY
+            </p>
             <h2
               id="categories-heading"
-              className="font-heading text-xl font-extrabold text-[#2D2338] sm:text-2xl"
+              className="font-heading mt-1 text-xl font-extrabold text-[#26171C] sm:text-2xl"
             >
-              تصفّحي على راحتكِ
+              تسوّقي حسب القسم
             </h2>
-            <p className="mt-0.5 text-xs text-[#6C5F7A] sm:text-sm">
-              اختاري القسم الأقرب لروتينكِ اليومي في البشرة والشعر والجمال
-            </p>
           </div>
-          {selectedCategory !== 'all' && (
-            <button
-              type="button"
-              onClick={() => onSelectCategory('all')}
-              className="font-label text-xs font-bold text-[#8B6BB1] hover:underline whitespace-nowrap shrink-0"
-            >
-              عرض كل الأقسام
-            </button>
-          )}
+          <p className="text-xs text-[#6F5B61] sm:text-sm">
+            اختاري القسم الأقرب لروتينكِ اليومي في العطور والبشرة والشعر
+          </p>
         </div>
 
-        <div className="no-scrollbar mt-5 flex items-start gap-5 overflow-x-auto pb-2 sm:gap-8">
+        <div className="no-scrollbar -mx-4 flex gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0 md:grid-cols-6">
           {CIRCULAR_CATEGORIES.map((cat) => {
             const Icon = cat.icon;
             const isSelected = selectedCategory === cat.id;
@@ -185,22 +232,22 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 type="button"
                 onClick={() => onSelectCategory(cat.id)}
                 aria-pressed={isSelected}
-                className="group flex min-w-[84px] flex-col items-center gap-2.5 text-center transition-transform active:scale-95 focus-visible:outline-none sm:min-w-[100px]"
+                className={`group flex min-w-[104px] flex-col items-center rounded-2xl border p-4 text-center transition-all duration-200 sm:min-w-0 ${
+                  isSelected
+                    ? 'border-[#5B1B2E] bg-[#5B1B2E] text-[#FAF6F2] shadow-md shadow-[#5B1B2E]/15'
+                    : 'border-[#E9DFD6] bg-[#FFFDFB] text-[#26171C] hover:border-[#C98A95] hover:bg-[#F6EAEB]/45'
+                }`}
               >
                 <span
-                  className={`flex h-16 w-16 items-center justify-center rounded-full border transition-all duration-200 sm:h-[74px] sm:w-[74px] ${
+                  className={`flex h-12 w-12 items-center justify-center rounded-full transition-colors ${
                     isSelected
-                      ? 'border-[#8B6BB1] bg-[#8B6BB1] text-white shadow-md shadow-[#8B6BB1]/25'
-                      : 'border-[#EAE4DC] bg-[#F4EFF8] text-[#8B6BB1] group-hover:border-[#8B6BB1]/45 group-hover:bg-white'
+                      ? 'bg-[#FAF6F2]/15 text-[#EFE5D4]'
+                      : 'bg-[#F5EEE6] text-[#5B1B2E] group-hover:bg-[#F6EAEB]'
                   }`}
                 >
-                  <Icon className="h-6 w-6" />
+                  <Icon className="h-5 w-5" />
                 </span>
-                <span
-                  className={`font-label text-xs font-bold transition-colors whitespace-nowrap ${
-                    isSelected ? 'text-[#8B6BB1]' : 'text-[#2D2338]'
-                  }`}
-                >
+                <span className="font-label mt-3 text-xs font-bold leading-snug">
                   {cat.label}
                 </span>
               </button>
@@ -209,35 +256,36 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </section>
 
-      {/* Active Offers Banner Strip */}
-      {showCuratedShelves && featuredOffer && (
+      {/* 3. Exclusive Promotional Strip */}
+      {featuredOffer && (
         <section
-          aria-label="أحدث العروض والكوبونات"
-          className="flex flex-col items-start justify-between gap-4 rounded-3xl border border-[#EAE4DC] bg-white p-5 shadow-[0_8px_24px_-16px_rgba(45,35,56,0.1)] sm:flex-row sm:items-center sm:p-6"
+          aria-label="العرض الحصري الحالي"
+          className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#C6A472]/40 bg-gradient-to-l from-[#FFFDFB] via-[#FAF6F2] to-[#F6EAEB]/70 p-5 sm:flex-row sm:items-center sm:px-7"
         >
           <div className="flex items-start gap-3.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#F4EFF8] text-[#8B6BB1]">
+            <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#5B1B2E] text-[#EFE5D4]">
               <Tag className="h-5 w-5" />
-            </div>
+            </span>
             <div>
-              <p className="font-heading text-base font-extrabold text-[#2D2338]">
+              <p className="font-heading text-sm font-extrabold text-[#26171C] sm:text-base">
                 {featuredOffer.title}
               </p>
-              <p className="mt-0.5 text-xs leading-relaxed text-[#6C5F7A] sm:text-sm">
+              <p className="mt-0.5 text-xs leading-relaxed text-[#6F5B61]">
                 {featuredOffer.description}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2.5 self-end sm:self-center shrink-0">
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             {featuredOffer.code && (
-              <span className="font-label rounded-xl border border-dashed border-[#8B6BB1]/50 bg-[#F4EFF8] px-3.5 py-2 text-xs font-extrabold tracking-wider text-[#8B6BB1]">
+              <span className="font-label rounded-lg border border-dashed border-[#C6A472] bg-[#FFFDFB] px-3.5 py-2 text-xs font-extrabold tracking-widest text-[#5B1B2E]">
                 {featuredOffer.code}
               </span>
             )}
             <button
               type="button"
               onClick={onOpenOffers}
-              className="font-label rounded-xl bg-[#2D2338] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#413350] whitespace-nowrap"
+              className="font-label rounded-xl bg-[#2A1219] px-4 py-2 text-xs font-bold text-[#FAF6F2] transition-colors hover:bg-[#5B1B2E] whitespace-nowrap shrink-0"
             >
               كل العروض ({offers.length})
             </button>
@@ -245,78 +293,92 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </section>
       )}
 
-      {/* Most Loved Shelf */}
-      {showCuratedShelves && bestsellers.length > 0 && (
-        <section aria-labelledby="bestsellers-heading">
-          <div className="flex items-center justify-between gap-4">
+      {/* 4. Best-Selling Products */}
+      {selectedCategory === 'all' && bestSellers.length > 0 && (
+        <section aria-labelledby="bestsellers-heading" className="space-y-6">
+          <div className="flex items-end justify-between gap-4 border-b border-[#E9DFD6] pb-4">
             <div>
+              <p
+                dir="ltr"
+                className="font-editorial text-xs font-semibold tracking-[0.22em] text-[#C6A472]"
+              >
+                SIGNATURE FAVORITES
+              </p>
               <h2
                 id="bestsellers-heading"
-                className="font-heading text-xl font-extrabold text-[#2D2338] sm:text-2xl"
+                className="font-heading mt-1 text-xl font-extrabold text-[#26171C] sm:text-2xl"
               >
-                الأكثر مبيعاً بين صديقات أورا
+                الأكثر مبيعاً في أورا
               </h2>
-              <p className="mt-0.5 text-xs text-[#6C5F7A] sm:text-sm">
-                القطع التي تعودين إليها كل يوم من غير تردد
-              </p>
             </div>
             <button
               type="button"
               onClick={() => onGoToExplore('bestsellers')}
-              className="font-label inline-flex items-center gap-1 text-xs font-bold text-[#8B6BB1] hover:underline whitespace-nowrap shrink-0 sm:text-sm"
+              className="font-label inline-flex items-center gap-1.5 text-xs font-bold text-[#5B1B2E] transition-colors hover:text-[#431220] whitespace-nowrap shrink-0 sm:text-sm"
             >
-              <span>شوفي الكل</span>
-              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>عرض الكل</span>
+              <ArrowLeft className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="mt-6 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-3 xl:grid-cols-4">
-            {bestsellers.slice(0, 4).map(renderCard)}
-          </div>
+          {renderProductGrid(bestSellers)}
         </section>
       )}
 
-      {/* Shop by Brand / Collections Strip (Sephora & Nice One inspired) */}
-      {showCuratedShelves && (
-        <section aria-labelledby="brands-heading">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <h2
-                id="brands-heading"
-                className="font-heading text-xl font-extrabold text-[#2D2338] sm:text-2xl"
-              >
-                تسوّقي حسب العلامة
-              </h2>
-              <p className="mt-0.5 text-xs text-[#6C5F7A] sm:text-sm">
-                خطوط متخصصة في العطور والبشرة والشعر والمكياج اليومي
-              </p>
-            </div>
+      {/* 5. Featured Brands & Houses */}
+      {selectedCategory === 'all' && (
+        <section aria-labelledby="brands-heading" className="space-y-6">
+          <div className="border-b border-[#E9DFD6] pb-4">
+            <p
+              dir="ltr"
+              className="font-editorial text-xs font-semibold tracking-[0.22em] text-[#C6A472]"
+            >
+              THE AURA LINES
+            </p>
+            <h2
+              id="brands-heading"
+              className="font-heading mt-1 text-xl font-extrabold text-[#26171C] sm:text-2xl"
+            >
+              تسوّقي حسب العلامة والخط المتخصص
+            </h2>
           </div>
 
-          <div className="mt-5 grid grid-cols-2 gap-3.5 sm:gap-5 lg:grid-cols-4">
-            {BRAND_SHOWCASE.map((brand) => {
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {BRAND_SHOWCASE.map((brand, idx) => {
               const count = products.filter((p) => p.brand === brand.name).length;
               return (
                 <button
                   key={brand.name}
                   type="button"
                   onClick={() => onGoToExplore('all', brand.name)}
-                  className="group flex flex-col items-start justify-between rounded-3xl border border-[#EAE4DC] bg-white p-5 text-right shadow-[0_6px_20px_-14px_rgba(45,35,56,0.1)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8B6BB1]/45 hover:bg-[#F4EFF8]/35"
+                  className="group flex flex-col justify-between rounded-2xl border border-[#E9DFD6] bg-[#FFFDFB] p-6 text-right transition-all duration-200 hover:-translate-y-0.5 hover:border-[#C6A472] hover:bg-[#FAF6F2]"
                 >
                   <div>
-                    <span className="font-heading text-lg font-extrabold text-[#2D2338] group-hover:text-[#8B6BB1] transition-colors">
+                    <div className="flex items-center justify-between">
+                      <span
+                        dir="ltr"
+                        className="font-editorial text-sm font-semibold text-[#C6A472]"
+                      >
+                        0{idx + 1}.
+                      </span>
+                      <span className="font-label text-[11px] font-bold text-[#6F5B61] tabular-nums">
+                        {count} منتجات
+                      </span>
+                    </div>
+                    <h3 className="font-heading mt-3 text-lg font-extrabold text-[#5B1B2E]">
                       {brand.name}
-                    </span>
-                    <p className="mt-1 text-xs font-bold text-[#6C5F7A]">
+                    </h3>
+                    <p className="mt-1 text-xs font-bold text-[#26171C]">
                       {brand.tagline}
                     </p>
-                    <p className="mt-1 text-[11px] text-[#6C5F7A]/80">
+                    <p className="mt-1 text-xs leading-relaxed text-[#6F5B61]">
                       {brand.specialty}
                     </p>
                   </div>
-                  <div className="font-label mt-4 flex w-full items-center justify-between border-t border-[#EAE4DC]/80 pt-3 text-xs font-bold text-[#8B6BB1]">
-                    <span className="tabular-nums">{count} منتجات</span>
-                    <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-1" />
+
+                  <div className="mt-5 flex items-center justify-between border-t border-[#E9DFD6] pt-3.5 text-xs font-bold text-[#26171C] group-hover:text-[#5B1B2E]">
+                    <span>استكشفي المجموعة</span>
+                    <ArrowLeft className="h-4 w-4 text-[#C6A472] transition-transform group-hover:-translate-x-1" />
                   </div>
                 </button>
               );
@@ -325,99 +387,385 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </section>
       )}
 
-      {/* New Arrivals Shelf */}
-      {showCuratedShelves && newArrivals.length > 0 && (
-        <section aria-labelledby="newest-heading">
-          <div className="flex items-center justify-between gap-4">
+      {/* 6. New Arrivals & Curated Gift Collections Switcher */}
+      {selectedCategory === 'all' && (newArrivals.length > 0 || giftCollections.length > 0) && (
+        <section aria-labelledby="curated-heading" className="space-y-6">
+          <div className="flex flex-col gap-4 border-b border-[#E9DFD6] pb-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h2
-                id="newest-heading"
-                className="font-heading text-xl font-extrabold text-[#2D2338] sm:text-2xl"
+              <p
+                dir="ltr"
+                className="font-editorial text-xs font-semibold tracking-[0.22em] text-[#C6A472]"
               >
-                وصل حديثاً إلى أورا
-              </h2>
-              <p className="mt-0.5 text-xs text-[#6C5F7A] sm:text-sm">
-                أحدث إضافات العناية بالشعر والبشرة والعطور الناعمة
+                CURATED EDITS
               </p>
+              <h2
+                id="curated-heading"
+                className="font-heading mt-1 text-xl font-extrabold text-[#26171C] sm:text-2xl"
+              >
+                {showcaseTab === 'newest'
+                  ? 'وصل حديثاً إلى أورا'
+                  : 'مجموعات الهدايا والتنسيقات الفاخرة'}
+              </h2>
             </div>
-            <button
-              type="button"
-              onClick={() => onGoToExplore('newest')}
-              className="font-label inline-flex items-center gap-1 text-xs font-bold text-[#8B6BB1] hover:underline whitespace-nowrap shrink-0 sm:text-sm"
-            >
-              <span>عرض الجديد</span>
-              <ArrowLeft className="h-3.5 w-3.5" />
-            </button>
+
+            <div className="inline-flex rounded-xl border border-[#E9DFD6] bg-[#F5EEE6] p-1">
+              <button
+                type="button"
+                onClick={() => setShowcaseTab('newest')}
+                className={`font-label rounded-lg px-4 py-1.5 text-xs font-bold transition-colors whitespace-nowrap ${
+                  showcaseTab === 'newest'
+                    ? 'bg-[#5B1B2E] text-[#FAF6F2]'
+                    : 'text-[#6F5B61] hover:text-[#26171C]'
+                }`}
+              >
+                وصل حديثاً
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowcaseTab('gifts')}
+                className={`font-label rounded-lg px-4 py-1.5 text-xs font-bold transition-colors whitespace-nowrap ${
+                  showcaseTab === 'gifts'
+                    ? 'bg-[#5B1B2E] text-[#FAF6F2]'
+                    : 'text-[#6F5B61] hover:text-[#26171C]'
+                }`}
+              >
+                بوكسات الهدايا
+              </button>
+            </div>
           </div>
 
-          <div className="mt-6 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-3 xl:grid-cols-4">
-            {newArrivals.slice(0, 4).map(renderCard)}
+          {renderProductGrid(showcaseTab === 'newest' ? newArrivals : giftCollections)}
+        </section>
+      )}
+
+      {/* 7. Editorial Beauty Journal & Skincare/Haircare Recommendations */}
+      {selectedCategory === 'all' && (
+        <section
+          aria-labelledby="journal-heading"
+          className="overflow-hidden rounded-3xl border border-[#E9DFD6] bg-[#FFFDFB]"
+        >
+          <div className="grid grid-cols-1 items-stretch lg:grid-cols-12">
+            <div className="relative min-h-[240px] bg-[#F5EEE6] lg:col-span-5">
+              {!journalImgError ? (
+                <img
+                  src={EDITORIAL_JOURNAL_IMAGE}
+                  alt="مجلة أورا للروتين اليومي والعناية بالبشرة والشعر"
+                  loading="lazy"
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  onError={() => setJournalImgError(true)}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full items-center justify-center bg-[#F6EAEB]">
+                  <BookOpen className="h-10 w-10 text-[#5B1B2E]" />
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-7 lg:p-10">
+              <div>
+                <p
+                  dir="ltr"
+                  className="font-editorial text-xs font-semibold tracking-[0.24em] text-[#C6A472]"
+                >
+                  AURA BEAUTY JOURNAL
+                </p>
+                <h2
+                  id="journal-heading"
+                  className="font-heading mt-1.5 text-xl font-extrabold text-[#26171C] sm:text-2xl"
+                >
+                  توصيات وروتين العناية من خبيرات أورا
+                </h2>
+                <p className="mt-2 text-sm text-[#6F5B61]">
+                  أدلة عملية مختصرة تساعدكِ على بناء روتين هادئ وفعّال للبشرة والشعر والعطور.
+                </p>
+              </div>
+
+              <div className="mt-6 divide-y divide-[#E9DFD6]">
+                {BEAUTY_JOURNAL_ARTICLES.map((article, idx) => (
+                  <button
+                    key={article.id}
+                    type="button"
+                    onClick={() => setActiveArticle(article)}
+                    className="group flex w-full items-start justify-between gap-4 py-4 text-right transition-colors first:pt-2 last:pb-0"
+                  >
+                    <div>
+                      <div className="font-label flex items-center gap-2 text-[11px] text-[#6F5B61]">
+                        <span className="font-bold text-[#5B1B2E]">
+                          0{idx + 1}. {article.categoryLabel}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>{article.readTime}</span>
+                      </div>
+                      <h3 className="font-heading mt-1 text-sm font-extrabold text-[#26171C] transition-colors group-hover:text-[#5B1B2E] sm:text-base">
+                        {article.title}
+                      </h3>
+                      <p className="mt-1 text-xs leading-relaxed text-[#6F5B61] line-clamp-2">
+                        {article.excerpt}
+                      </p>
+                    </div>
+                    <span className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#E9DFD6] text-[#5B1B2E] transition-colors group-hover:border-[#5B1B2E] group-hover:bg-[#5B1B2E] group-hover:text-[#FAF6F2]">
+                      <ArrowLeft className="h-4 w-4" />
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </section>
       )}
 
-      {/* Curated Collection + Quick Filter Chips */}
-      <section aria-labelledby="all-products-heading">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      {/* 8. Genuine Customer Reviews Spotlight (Zero Fake Testimonials) */}
+      {selectedCategory === 'all' && (
+        <section
+          aria-labelledby="reviews-spotlight-heading"
+          className="rounded-3xl border border-[#E9DFD6] bg-[#F5EEE6]/70 p-6 sm:p-8"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p
+                dir="ltr"
+                className="font-editorial text-xs font-semibold tracking-[0.22em] text-[#C6A472]"
+              >
+                VERIFIED EXPERIENCES
+              </p>
+              <h2
+                id="reviews-spotlight-heading"
+                className="font-heading mt-1 text-xl font-extrabold text-[#26171C] sm:text-2xl"
+              >
+                تجارب وآراء عميلات أورا الحقيقية
+              </h2>
+            </div>
+            <span className="font-label text-xs font-semibold text-[#6F5B61]">
+              تقييمات موثّقة من عميلاتنا فقط — بدون أي تقييمات افتراضية
+            </span>
+          </div>
+
+          {latestReviews.length === 0 ? (
+            <div className="mt-6 flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#E9DFD6] bg-[#FFFDFB] p-6 sm:flex-row sm:items-center">
+              <div>
+                <p className="font-heading text-sm font-extrabold text-[#26171C]">
+                  جربتِ أحد منتجات أورا؟ شاركينا رأيكِ الصادق
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-[#6F5B61]">
+                  نلتزم في أورا بعرض التجارب الحقيقية فقط. افتحي أي منتج وأضيفي تقييمكِ لتساعدي غيركِ في اختيار الأنسب.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onGoToExplore('all')}
+                className="font-label rounded-xl bg-[#5B1B2E] px-5 py-2.5 text-xs font-bold text-[#FAF6F2] transition-colors hover:bg-[#431220] whitespace-nowrap shrink-0"
+              >
+                تصفحي المنتجات
+              </button>
+            </div>
+          ) : (
+            <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+              {latestReviews.map((review) => {
+                const reviewedProduct = products.find((p) => p.id === review.productId);
+                return (
+                  <div
+                    key={review.id}
+                    className="flex flex-col justify-between rounded-2xl border border-[#E9DFD6] bg-[#FFFDFB] p-5"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-0.5 text-[#C6A472]">
+                          {Array.from({ length: 5 }).map((_, i) => (
+                            <Star
+                              key={i}
+                              className={`h-3.5 w-3.5 ${
+                                i < review.rating ? 'fill-current' : 'text-[#E9DFD6]'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                        <span className="font-label text-[11px] text-[#6F5B61]">
+                          {new Date(review.createdAt).toLocaleDateString('ar-IQ')}
+                        </span>
+                      </div>
+                      <p className="mt-3 text-sm leading-relaxed text-[#26171C]">
+                        «{review.comment}»
+                      </p>
+                    </div>
+
+                    <div className="mt-4 flex items-center justify-between border-t border-[#E9DFD6] pt-3">
+                      <span className="font-heading text-xs font-extrabold text-[#5B1B2E]">
+                        {review.authorName}
+                      </span>
+                      {reviewedProduct && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenProduct(reviewedProduct)}
+                          className="font-label text-[11px] font-bold text-[#6F5B61] underline decoration-[#C6A472] underline-offset-4 hover:text-[#5B1B2E]"
+                        >
+                          {reviewedProduct.name}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* 9. Complete Filterable Storefront Catalog */}
+      <section aria-labelledby="catalog-heading" className="space-y-6">
+        <div className="flex flex-col gap-4 border-b border-[#E9DFD6] pb-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2
-              id="all-products-heading"
-              className="font-heading text-xl font-extrabold text-[#2D2338] sm:text-2xl"
+              id="catalog-heading"
+              className="font-heading text-xl font-extrabold text-[#26171C] sm:text-2xl"
             >
               {selectedCategory === 'all'
                 ? 'تشكيلة أورا الكاملة'
                 : CATEGORY_LABELS[selectedCategory]}
             </h2>
-            <p className="mt-0.5 text-xs text-[#6C5F7A] sm:text-sm tabular-nums">
-              {catalogProducts.length} منتج مختار بعناية · {discountedOffers.length} عروض متوفرة الآن
+            <p className="font-label mt-1 text-xs text-[#6F5B61] tabular-nums">
+              {displayedCatalog.length} منتج مختار بعناية
+              {discountedCount > 0 && selectedCategory === 'all'
+                ? ` · ${discountedCount} عروض متوفرة الآن`
+                : ''}
             </p>
           </div>
 
-          {/* Interactive Quick Filter Chips */}
-          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
-            {QUICK_FILTERS.map((chip) => {
-              const active = quickFilter === chip.id;
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+            {QUICK_FILTERS.map((qf) => {
+              const isActive = homeQuickFilter === qf.id;
               return (
                 <button
-                  key={chip.id}
+                  key={qf.id}
                   type="button"
-                  onClick={() => setQuickFilter(chip.id)}
-                  aria-pressed={active}
-                  className={`font-label min-h-[40px] rounded-2xl border px-4 py-2 text-xs font-bold transition-all duration-200 active:scale-[0.98] whitespace-nowrap shrink-0 ${
-                    active
-                      ? 'border-[#8B6BB1] bg-[#8B6BB1] text-white shadow-xs'
-                      : 'border-[#EAE4DC] bg-white text-[#2D2338] hover:border-[#8B6BB1]/40 hover:bg-[#F4EFF8]/60'
+                  onClick={() => setHomeQuickFilter(qf.id)}
+                  aria-pressed={isActive}
+                  className={`font-label rounded-xl px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                    isActive
+                      ? 'bg-[#5B1B2E] text-[#FAF6F2]'
+                      : 'border border-[#E9DFD6] bg-[#FFFDFB] text-[#6F5B61] hover:border-[#C98A95] hover:text-[#5B1B2E]'
                   }`}
                 >
-                  {chip.label}
+                  {qf.label}
                 </button>
               );
             })}
           </div>
         </div>
 
-        {catalogProducts.length === 0 ? (
-          <div className="mt-6 rounded-3xl border border-[#EAE4DC] bg-white p-12 text-center shadow-xs">
-            <p className="text-sm font-semibold text-[#6C5F7A]">
-              لا توجد قطع مطابقة لهذا الاختيار حالياً، جرّبي عرض التشكيلة كاملة.
+        {displayedCatalog.length === 0 ? (
+          <div className="rounded-2xl border border-[#E9DFD6] bg-[#FFFDFB] p-12 text-center">
+            <p className="font-heading text-base font-extrabold text-[#26171C]">
+              لا توجد منتجات مطابقة لهذا التصنيف حالياً
             </p>
             <button
               type="button"
               onClick={() => {
                 onSelectCategory('all');
-                setQuickFilter('all');
+                setHomeQuickFilter('all');
               }}
-              className="font-label mt-4 rounded-2xl bg-[#8B6BB1] px-6 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#74559A]"
+              className="font-label mt-4 rounded-xl bg-[#5B1B2E] px-5 py-2.5 text-xs font-bold text-[#FAF6F2] hover:bg-[#431220]"
             >
-              عرض كل منتجات أورا
+              عرض كل المنتجات
             </button>
           </div>
         ) : (
-          <div className="mt-6 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-3 xl:grid-cols-4">
-            {catalogProducts.map(renderCard)}
-          </div>
+          renderProductGrid(displayedCatalog)
         )}
       </section>
+
+      {/* Editorial Beauty Journal Article Modal */}
+      {activeArticle && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#2A1219]/55 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label={activeArticle.title}
+        >
+          <div className="w-full max-w-2xl overflow-hidden rounded-2xl border border-[#E9DFD6] bg-[#FFFDFB] shadow-2xl">
+            <div className="flex items-start justify-between gap-4 border-b border-[#E9DFD6] bg-[#FAF6F2] px-6 py-5">
+              <div>
+                <p className="font-label text-xs font-bold text-[#C6A472]">
+                  {activeArticle.categoryLabel} · {activeArticle.readTime}
+                </p>
+                <h3 className="font-heading mt-1 text-xl font-extrabold text-[#26171C]">
+                  {activeArticle.title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveArticle(null)}
+                aria-label="إغلاق المقال"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#6F5B61] hover:bg-[#F6EAEB] hover:text-[#5B1B2E]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="max-h-[75vh] space-y-6 overflow-y-auto p-6">
+              <p className="text-sm leading-relaxed text-[#6F5B61]">
+                {activeArticle.excerpt}
+              </p>
+
+              <ol className="space-y-3">
+                {activeArticle.steps.map((step, index) => (
+                  <li
+                    key={index}
+                    className="flex items-start gap-3 rounded-xl border border-[#E9DFD6] bg-[#FAF6F2]/70 p-4"
+                  >
+                    <span
+                      dir="ltr"
+                      className="font-editorial text-lg font-semibold leading-none text-[#5B1B2E]"
+                    >
+                      0{index + 1}.
+                    </span>
+                    <p className="text-sm leading-relaxed text-[#26171C]">{step}</p>
+                  </li>
+                ))}
+              </ol>
+
+              {articleRecommendedProducts.length > 0 && (
+                <div>
+                  <h4 className="font-heading text-sm font-extrabold text-[#26171C]">
+                    المنتجات الموصى بها لهذا الروتين
+                  </h4>
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    {articleRecommendedProducts.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveArticle(null);
+                          onOpenProduct(item);
+                        }}
+                        className="group flex flex-col overflow-hidden rounded-xl border border-[#E9DFD6] bg-[#FFFDFB] text-right transition-colors hover:border-[#5B1B2E]"
+                      >
+                        <div className="aspect-[4/3] w-full overflow-hidden bg-[#F5EEE6]">
+                          <img
+                            src={item.images[0]}
+                            alt={item.name}
+                            referrerPolicy="no-referrer"
+                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          />
+                        </div>
+                        <div className="p-3">
+                          <p className="font-heading text-xs font-extrabold text-[#26171C] line-clamp-1 group-hover:text-[#5B1B2E]">
+                            {item.name}
+                          </p>
+                          <p className="font-label mt-1 text-xs font-bold text-[#5B1B2E] tabular-nums">
+                            {formatIQD(item.price)}
+                          </p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,7 +1,72 @@
-import { OfferNotification, Product, PromoCoupon, StoreSettings } from '../types';
+import {
+  EditorialArticle,
+  OfferNotification,
+  Product,
+  PromoCoupon,
+  StoreSettings,
+} from '../types';
 import { getStudioArtDataUri } from '../utils/productArt';
 
-export const HERO_BANNER_IMAGE = '/src/assets/images/aura_hero_marble_1797168151052.jpg';
+export const HERO_BANNER_IMAGE = '/src/assets/images/aura_luxury_hero_1797250411782.jpg';
+export const EDITORIAL_JOURNAL_IMAGE =
+  '/src/assets/images/aura_beauty_editorial_1797250411349.jpg';
+
+export const BEAUTY_JOURNAL_ARTICLES: EditorialArticle[] = [
+  {
+    id: 'journal-evening-glow',
+    categoryLabel: 'العناية بالبشرة',
+    title: 'روتين المساء الهادئ لاستعادة إشراقة البشرة المجهدة',
+    excerpt:
+      'ثلاث خطوات مدروسة لتنظيف البشرة بعمق، تغذيتها بالنياسيناميد والهيالورونيك، وحبس الترطيب طوال الليل دون إثقال.',
+    readTime: '3 دقائق قراءة',
+    steps: [
+      'ابدئي بغسول الأزهار اللطيف لإزالة شوائب اليوم والمكياج الخفيف مع الحفاظ على الحاجز الطبيعي للبشرة.',
+      'على بشرة ما زالت ندية قليلاً، طبّقي 3 قطرات من سيروم الإشراقة اليومية بالطبطبة اللطيفة لتوحيد الملمس.',
+      'اختتمي بطبقة مخملية من كريم الترطيب الهادئ الغني بالسيراميد والبانثينول لتستيقظي ببشرة ناعمة ومرتاحة.',
+    ],
+    recommendedProductIds: [
+      'aura-floral-cleanser',
+      'aura-daily-glow-serum',
+      'aura-calm-moisturizer',
+    ],
+  },
+  {
+    id: 'journal-silk-hair',
+    categoryLabel: 'العناية بالشعر',
+    title: 'كيف تعيدين اللمعان والمرونة للشعر الجاف والتالف؟',
+    excerpt:
+      'دليل عملي لدمج الزيوت النباتية الخفيفة مع الترطيب الأسبوعي العميق لحماية الأطراف من الحرارة والهيشان.',
+    readTime: '4 دقائق قراءة',
+    steps: [
+      'استخدمي ماسك الترطيب العميق للشعر مرة أسبوعياً على الأطراف لمدة 10 دقائق لتغذية الألياف بالكيراتين النباتي وزبدة الشيا.',
+      'قبل التصفيف أو بعد تجفيف الشعر بالمنشفة، وزّعي قطرتين من سيروم الأرغان المغذّي على منتصف الشعر والأطراف.',
+      'خلال اليوم، أضيفي رشة خفيفة من ميست إكليل الجبل والخزامى لانتعاش فوري وعطر ناعم لا يثقل الخصلات.',
+    ],
+    recommendedProductIds: [
+      'aura-repair-hair-mask',
+      'aura-argan-silk-hair-oil',
+      'aura-rosemary-hair-mist',
+    ],
+  },
+  {
+    id: 'journal-signature-scent',
+    categoryLabel: 'فن العطور',
+    title: 'أسرار ثبات العطر النسائي الناعم من الصباح حتى المساء',
+    excerpt:
+      'لماذا يتغير ثبات العطر بين بشرة وأخرى؟ قواعد بسيطة لترطيب نقاط النبض ومزج الروائح بأسلوب راقٍ.',
+    readTime: 'دقيقتان قراءة',
+    steps: [
+      'طبّقي العطر دائماً بعد ترطيب البشرة بكريم غير معطّر لتحتفظ البشرة بالنوتات الوسطى والقاعدية لساعات أطول.',
+      'رشّي العطر من مسافة 15 سم على المعصمين وخلف الأذن وتجنّبي فرك المعصمين للحفاظ على تدرج الهرم العطري.',
+      'اختاري عطر ندى الخزامى لانتعاش الصباح، أو عطر فانيلا المساء لحضور دافئ وراقٍ في السهرات.',
+    ],
+    recommendedProductIds: [
+      'aura-lavender-dew',
+      'aura-marble-musk',
+      'aura-evening-vanilla',
+    ],
+  },
+];
 
 export const DEFAULT_DELIVERY_FEES: Record<string, number> = {
   'بغداد': 5000,

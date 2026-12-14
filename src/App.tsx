@@ -1,12 +1,15 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { MessageCircle } from 'lucide-react';
+import { AuraBrandLogo } from './components/AuraBrandLogo';
 import { CartCheckoutView } from './components/CartCheckoutView';
 import { ExploreView } from './components/ExploreView';
 import { HeaderNav } from './components/HeaderNav';
 import { HomeView } from './components/HomeView';
+import { InfoModal } from './components/InfoModal';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { NotificationsModal } from './components/NotificationsModal';
 import { OfflineBanner } from './components/OfflineBanner';
+import { OrderTrackingView } from './components/OrderTrackingView';
 import { ProductDetailsModal } from './components/ProductDetailsModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { SideDrawer } from './components/SideDrawer';
@@ -15,6 +18,7 @@ import {
   AppView,
   CartItem,
   CategoryId,
+  InfoPageId,
   OfferNotification,
   Order,
   OrderStatus,
@@ -28,6 +32,7 @@ import {
 import { StoredAdminCredential } from './utils/crypto';
 import { syncPageSeo } from './utils/seo';
 import {
+  clearLegacyCustomerProfile,
   loadAdminCredential,
   loadCart,
   loadCoupons,
@@ -47,9 +52,11 @@ import {
   saveSettings,
   saveWishlist,
 } from './utils/storage';
-import { buildWhatsAppInquiryUrl } from './utils/storeLogic';
+import { buildWhatsAppInquiryUrl, CATEGORY_LABELS } from './utils/storeLogic';
 
 const LazyAdminGate = React.lazy(() => import('./components/AdminDashboard'));
+
+const BLOCKED_CUSTOMER_AUTH_PATHS = /^\/(login|signin|sign-in|register|signup|sign-up|account|profile|forgot-password|reset-password)(\/.*)?$/i;
 
 export default function App() {
   const [products, setProducts] = useState<Product[]>(() => loadProducts());
@@ -63,6 +70,10 @@ export default function App() {
   const [adminCredential, setAdminCredential] = useState<StoredAdminCredential | null>(() =>
     loadAdminCredential()
   );
+  const [guestOrderLookup, setGuestOrderLookup] = useState<{
+    orderId: string;
+    phone: string;
+  } | null>(null);
 
   const [activeView, setActiveView] = useState<AppView>('home');
   const [homeCategory, setHomeCategory] = useState<CategoryId>('all');
@@ -78,7 +89,23 @@ export default function App() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [activeInfoPage, setActiveInfoPage] = useState<InfoPageId | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Enforce Admin-Only Authentication: remove legacy customer profile key (preserving all orders)
+  // and immediately redirect any customer auth/profile paths back to the guest storefront.
+  useEffect(() => {
+    clearLegacyCustomerProfile();
+    const { pathname, hash } = window.location;
+    const cleanHashPath = hash.replace(/^#/, '');
+    if (
+      BLOCKED_CUSTOMER_AUTH_PATHS.test(pathname) ||
+      BLOCKED_CUSTOMER_AUTH_PATHS.test(cleanHashPath)
+    ) {
+      window.history.replaceState(null, '', '/');
+      setActiveView('home');
+    }
+  }, []);
 
   useEffect(() => {
     syncPageSeo(activeView, settings.storeName, selectedProduct, reviews);
@@ -120,7 +147,7 @@ export default function App() {
     const nextReviews = [review, ...reviews];
     setReviews(nextReviews);
     saveReviews(nextReviews);
-    showToast('شكراً لمشاركتكِ تجربتكِ الحقيقية معنا!');
+    showToast('شكراً لمشاركتكِ تجربتكِ الحقيقية معنا');
   };
 
   const handleDeleteReview = (reviewId: string) => {
@@ -166,7 +193,7 @@ export default function App() {
     }
     setCart(nextCart);
     saveCart(nextCart);
-    showToast(`أضفنا ${product.name} إلى سلتكِ`);
+    showToast(`أضفنا ${product.name} إلى حقيبة التسوق`);
   };
 
   const handleQuickAdd = (product: Product) => {
@@ -204,6 +231,7 @@ export default function App() {
   };
 
   const handleCreateOrder = (newOrder: Order) => {
+    // Store customer delivery info exclusively inside the order record (never creates a customer account)
     const nextOrders = [newOrder, ...orders];
     setOrders(nextOrders);
     saveOrders(nextOrders);
@@ -254,6 +282,14 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleSelectCategoryExplore = (category: CategoryId) => {
+    setExploreCategory(category);
+    setExploreBrand('all');
+    setExploreQuickFilter('all');
+    setActiveView('explore');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleNavigate = (view: AppView) => {
     setActiveView(view);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -266,19 +302,23 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#2D2338] flex flex-col">
+    <div className="min-h-screen bg-[#FAF6F2] text-[#26171C] flex flex-col">
       <HeaderNav
         storeName={settings.storeName}
         activeView={activeView}
+        products={products}
         onNavigate={handleNavigate}
         onOpenMenu={() => setIsDrawerOpen(true)}
         onOpenNotifications={() => setIsNotificationsOpen(true)}
+        onSelectCategoryExplore={handleSelectCategoryExplore}
+        onGoToExplore={handleGoToExplore}
+        onOpenProduct={setSelectedProduct}
         cartCount={totalCartCount}
         wishlistCount={wishlistIds.length}
         notificationCount={offers.length}
       />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-24 sm:px-6 md:pt-10 md:pb-14 lg:px-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-24 sm:px-6 md:pt-10 md:pb-16 lg:px-8">
         {activeView === 'home' && (
           <HomeView
             products={products}
@@ -338,13 +378,26 @@ export default function App() {
             onRemoveItem={handleRemoveCartItem}
             onCreateOrder={handleCreateOrder}
             onExplore={() => handleGoToExplore('all')}
+            onTrackOrder={(orderId, phone) => {
+              setGuestOrderLookup({ orderId, phone });
+              handleNavigate('track-order');
+            }}
+          />
+        )}
+
+        {activeView === 'track-order' && (
+          <OrderTrackingView
+            orders={orders}
+            settings={settings}
+            initialLookup={guestOrderLookup}
+            onExplore={() => handleGoToExplore('all')}
           />
         )}
 
         {activeView === 'admin' && (
           <Suspense
             fallback={
-              <div className="mx-auto max-w-md py-16 text-center text-sm font-bold text-[#6C5F7A]">
+              <div className="mx-auto max-w-md py-16 text-center text-sm font-bold text-[#6F5B61]">
                 جارٍ التحميل...
               </div>
             }
@@ -370,31 +423,170 @@ export default function App() {
         )}
       </main>
 
-      {/* Clean Public Footer (no public Admin link) */}
-      <footer className="hidden border-t border-[#EAE4DC] bg-[#F4EFF8]/45 py-9 md:block">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 lg:px-8">
-          <div>
-            <p className="font-heading text-base font-extrabold text-[#2D2338]">
-              {settings.storeName}
-            </p>
-            <p className="mt-1 text-xs text-[#6C5F7A]">
-              توصيل مريح لجميع محافظات العراق · الدفع عند الاستلام بكل راحة بال
-            </p>
+      {/* Luxury Editorial Deep Burgundy Footer (No Public Admin Link) */}
+      {activeView !== 'admin' && (
+        <footer className="border-t border-[#C6A472]/25 bg-[#2A1219] text-[#FAF6F2]">
+          <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
+              {/* Brand Column */}
+              <div className="space-y-4 md:col-span-4">
+                <AuraBrandLogo storeName={settings.storeName} variant="dark" />
+                <p className="max-w-xs text-xs leading-relaxed text-[#EFE5D4]/80">
+                  دار عربية مختصة بالعطور النسائية الفاخرة ومستحضرات العناية بالبشرة والشعر
+                  والمكياج اليومي، مع توصيل سريع وآمن لجميع محافظات العراق والدفع عند الاستلام.
+                </p>
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  <a
+                    href={supportWhatsAppUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-label inline-flex items-center gap-2 rounded-xl border border-[#C6A472]/40 bg-[#5B1B2E] px-4 py-2 text-xs font-bold text-[#FAF6F2] transition-colors hover:bg-[#431220]"
+                  >
+                    <MessageCircle className="h-4 w-4 text-[#EFE5D4]" />
+                    <span>تواصلي معنا عبر واتساب</span>
+                  </a>
+                  <PWAInstallButton compact darkSurface />
+                </div>
+              </div>
+
+              {/* Categories Column */}
+              <div className="md:col-span-3">
+                <p className="font-editorial text-xs font-semibold tracking-[0.2em] text-[#C6A472]">
+                  COLLECTIONS
+                </p>
+                <h3 className="font-heading mt-1 text-sm font-extrabold text-[#FAF6F2]">
+                  الأقسام
+                </h3>
+                <ul className="mt-3.5 space-y-2 text-xs text-[#EFE5D4]/80">
+                  {(
+                    ['perfumes', 'skincare', 'haircare', 'makeup', 'gifts'] as CategoryId[]
+                  ).map((cat) => (
+                    <li key={cat}>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectCategoryExplore(cat)}
+                        className="transition-colors hover:text-[#C6A472]"
+                      >
+                        {CATEGORY_LABELS[cat]}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Customer Care & Informational Pages */}
+              <div className="md:col-span-3">
+                <p className="font-editorial text-xs font-semibold tracking-[0.2em] text-[#C6A472]">
+                  CLIENT CARE
+                </p>
+                <h3 className="font-heading mt-1 text-sm font-extrabold text-[#FAF6F2]">
+                  خدمة العميلات
+                </h3>
+                <ul className="mt-3.5 space-y-2 text-xs text-[#EFE5D4]/80">
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setActiveInfoPage('about')}
+                      className="transition-colors hover:text-[#C6A472]"
+                    >
+                      قصة أورا وفلسفتنا
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setActiveInfoPage('shipping')}
+                      className="transition-colors hover:text-[#C6A472]"
+                    >
+                      التوصيل لجميع محافظات العراق
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setActiveInfoPage('returns')}
+                      className="transition-colors hover:text-[#C6A472]"
+                    >
+                      سياسة الاستبدال والاسترجاع
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setActiveInfoPage('faq')}
+                      className="transition-colors hover:text-[#C6A472]"
+                    >
+                      الأسئلة الشائعة
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setActiveInfoPage('privacy')}
+                      className="transition-colors hover:text-[#C6A472]"
+                    >
+                      الخصوصية والأمان
+                    </button>
+                  </li>
+                </ul>
+              </div>
+
+              {/* Quick Links */}
+              <div className="md:col-span-2">
+                <p className="font-editorial text-xs font-semibold tracking-[0.2em] text-[#C6A472]">
+                  QUICK LINKS
+                </p>
+                <h3 className="font-heading mt-1 text-sm font-extrabold text-[#FAF6F2]">
+                  روابط سريعة
+                </h3>
+                <ul className="mt-3.5 space-y-2 text-xs text-[#EFE5D4]/80">
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => handleNavigate('track-order')}
+                      className="transition-colors hover:text-[#C6A472]"
+                    >
+                      تتبع الطلب
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => handleNavigate('wishlist')}
+                      className="transition-colors hover:text-[#C6A472]"
+                    >
+                      المفضلة المحفوظة
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => handleNavigate('cart')}
+                      className="transition-colors hover:text-[#C6A472]"
+                    >
+                      حقيبة التسوق
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setIsNotificationsOpen(true)}
+                      className="transition-colors hover:text-[#C6A472]"
+                    >
+                      العروض الحصرية
+                    </button>
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-[#FAF6F2]/10 pt-6 pb-16 text-[11px] text-[#EFE5D4]/65 md:pb-0">
+              <span>© {new Date().getFullYear()} AURA — أورا للعطور والتجميل. جميع الحقوق محفوظة.</span>
+              <span>الدينار العراقي (د.ع) · الدفع عند الاستلام</span>
+            </div>
           </div>
-          <div className="flex items-center gap-3">
-            <a
-              href={supportWhatsAppUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-label inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 py-2 text-xs font-bold text-emerald-700 transition hover:bg-emerald-50"
-            >
-              <MessageCircle className="h-4 w-4" />
-              <span>تواصلي معنا عبر واتساب</span>
-            </a>
-            <PWAInstallButton compact />
-          </div>
-        </div>
-      </footer>
+        </footer>
+      )}
 
       {activeView !== 'admin' && (
         <MobileBottomNav
@@ -412,6 +604,7 @@ export default function App() {
         onClose={() => setIsDrawerOpen(false)}
         onNavigate={handleNavigate}
         onSelectCategory={setHomeCategory}
+        onOpenInfoPage={setActiveInfoPage}
       />
 
       <NotificationsModal
@@ -420,8 +613,11 @@ export default function App() {
         onClose={() => setIsNotificationsOpen(false)}
       />
 
+      <InfoModal pageId={activeInfoPage} onClose={() => setActiveInfoPage(null)} />
+
       <ProductDetailsModal
         product={selectedProduct}
+        allProducts={products}
         reviews={reviews}
         storeName={settings.storeName}
         whatsappNumber={settings.whatsappNumber}
@@ -429,6 +625,7 @@ export default function App() {
           selectedProduct ? wishlistIds.includes(selectedProduct.id) : false
         }
         onClose={() => setSelectedProduct(null)}
+        onSelectProduct={setSelectedProduct}
         onToggleWishlist={handleToggleWishlist}
         onAddToCart={handleAddToCart}
         onSubmitReview={handleSubmitReview}
@@ -437,7 +634,7 @@ export default function App() {
       {toastMessage && (
         <div
           role="status"
-          className="font-label fixed bottom-20 right-4 left-4 z-50 mx-auto max-w-xs rounded-2xl bg-[#2D2338] px-4 py-3 text-center text-xs font-bold text-white shadow-xl md:bottom-6 md:left-auto md:right-6"
+          className="font-label fixed bottom-20 right-4 left-4 z-50 mx-auto max-w-xs rounded-xl border border-[#C6A472]/35 bg-[#2A1219] px-4 py-3 text-center text-xs font-bold text-[#FAF6F2] shadow-xl md:bottom-6 md:left-auto md:right-6"
         >
           {toastMessage}
         </div>

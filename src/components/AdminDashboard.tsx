@@ -1,4 +1,4 @@
-import React, { Suspense, useCallback, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Lock, ShieldAlert } from 'lucide-react';
 import {
   OfferNotification,
@@ -30,9 +30,7 @@ import {
 import {
   clearAdminSession,
   loadAdminLockout,
-  loadAdminSession,
   saveAdminLockout,
-  saveAdminSession,
 } from '../utils/storage';
 
 const LazyAdminPanel = React.lazy(() => import('./AdminPanelContent'));
@@ -72,9 +70,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onUpdateOrderStatus,
   onBackToStore,
 }) => {
-  const [session, setSession] = useState<AdminSessionToken | null>(() =>
-    adminCredential ? loadAdminSession() : null
-  );
+  // Active admin session token is held strictly in JS/React memory (never localStorage/sessionStorage)
+  const [session, setSession] = useState<AdminSessionToken | null>(null);
+  const sessionRef = useRef<AdminSessionToken | null>(null);
+  sessionRef.current = session;
+
   const [lockout, setLockout] = useState<LockoutState>(() => loadAdminLockout());
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [passcodeInput, setPasscodeInput] = useState('');
@@ -85,8 +85,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const remainingLockoutMs = getRemainingLockoutMs(lockout, nowMs);
   const isLockedOut = remainingLockoutMs > 0;
 
+  // Scrub any legacy sessionStorage admin token on mount/unmount
+  useEffect(() => {
+    clearAdminSession();
+    return () => {
+      clearAdminSession();
+    };
+  }, []);
+
   const lockDashboard = useCallback(() => {
     clearAdminSession();
+    sessionRef.current = null;
     setSession(null);
     setPasscodeInput('');
     setConfirmPasscodeInput('');
@@ -115,18 +124,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setSession((prev) => {
         if (!prev) return null;
         const updated = touchAdminSession(prev, Date.now());
-        saveAdminSession(updated);
+        sessionRef.current = updated;
         return updated;
       });
     };
 
     const handleBeforeUnload = () => {
       clearAdminSession();
+      sessionRef.current = null;
     };
 
     const checkInterval = window.setInterval(() => {
-      const currentSession = loadAdminSession();
-      if (!isAdminSessionValid(currentSession, Date.now())) {
+      if (!isAdminSessionValid(sessionRef.current, Date.now())) {
         lockDashboard();
         setAuthError('تم قفل لوحة التحكم تلقائياً بعد 15 دقيقة من عدم النشاط.');
       }
@@ -176,7 +185,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       saveAdminLockout(reset);
 
       const newSession = createAdminSession(Date.now());
-      saveAdminSession(newSession);
+      sessionRef.current = newSession;
       setSession(newSession);
       setPasscodeInput('');
       setConfirmPasscodeInput('');
@@ -228,7 +237,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       saveAdminLockout(cleared);
 
       const newSession = createAdminSession(currentNow);
-      saveAdminSession(newSession);
+      sessionRef.current = newSession;
       setSession(newSession);
       setPasscodeInput('');
     } finally {
@@ -241,7 +250,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return (
       <Suspense
         fallback={
-          <div className="mx-auto max-w-md py-16 text-center text-sm font-bold text-[#6C5F7A]">
+          <div className="mx-auto max-w-md py-16 text-center text-sm font-bold text-[#6F5B61]">
             جارٍ تحميل لوحة التحكم...
           </div>
         }
@@ -272,13 +281,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   return (
     <div className="mx-auto max-w-md py-10">
-      <div className="rounded-3xl border border-[#EAE4DC] bg-white p-6 shadow-sm sm:p-8">
+      <div className="rounded-3xl border border-[#E9DFD6] bg-white p-6 shadow-sm sm:p-8">
         <div className="flex flex-col items-center text-center">
           <div
             className={`flex h-14 w-14 items-center justify-center rounded-2xl ${
               isLockedOut
                 ? 'bg-rose-50 text-rose-700'
-                : 'bg-[#F4EFF8] text-[#8B6BB1]'
+                : 'bg-[#F6EAEB] text-[#5B1B2E]'
             }`}
           >
             {isLockedOut ? (
@@ -287,13 +296,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <Lock className="h-7 w-7" />
             )}
           </div>
-          <h1 className="font-heading mt-4 text-xl font-extrabold text-[#2D2338]">
-            {isFirstTime ? 'إعداد رمز بوابة المالك' : 'الدخول إلى لوحة تحكم أورا'}
+          <h1 className="font-heading mt-4 text-xl font-extrabold text-[#26171C]">
+            {isFirstTime ? 'إعداد بوابة الإدارة الحصرية' : 'دخول مدير متجر أورا'}
           </h1>
-          <p className="mt-1.5 text-xs leading-relaxed text-[#6C5F7A] sm:text-sm">
+          <p className="mt-1.5 text-xs leading-relaxed text-[#6F5B61] sm:text-sm">
             {isFirstTime
-              ? `لأنها المرة الأولى، أنشئي رمز دخول قوي لا يقل عن ${MIN_PASSCODE_LENGTH} أحرف أو أرقام لحماية بيانات المتجر.`
-              : 'أدخلي رمز الدخول السري للوصول إلى إدارة المنتجات والطلبات.'}
+              ? `دخول مخصص لمدير المتجر فقط — أنشئ رمز دخول قوي لا يقل عن ${MIN_PASSCODE_LENGTH} أحرف أو أرقام لحماية لوحة الإدارة.`
+              : 'هذه البوابة مخصصة لمدير المتجر فقط. أدخل رمز الدخول السري للوصول إلى إدارة المنتجات والطلبات.'}
           </p>
         </div>
 
@@ -316,7 +325,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           className="mt-6 space-y-4"
         >
           <div>
-            <label htmlFor="admin-passcode-input" className="font-label block text-xs font-bold text-[#2D2338]">
+            <label htmlFor="admin-passcode-input" className="font-label block text-xs font-bold text-[#26171C]">
               {isFirstTime
                 ? `رمز الدخول الجديد (${MIN_PASSCODE_LENGTH} أحرف أو أرقام على الأقل)`
                 : 'رمز الدخول السري'}
@@ -333,7 +342,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 setAuthError(null);
               }}
               placeholder="••••••"
-              className="mt-1.5 h-12 w-full rounded-2xl border border-[#EAE4DC] bg-[#FAF8F5] px-4 text-center text-base font-extrabold tracking-widest text-[#2D2338] focus:border-[#8B6BB1] focus:bg-white focus:outline-none disabled:bg-[#F4EFF8]/60"
+              className="mt-1.5 h-12 w-full rounded-2xl border border-[#E9DFD6] bg-[#FAF6F2] px-4 text-center text-base font-extrabold tracking-widest text-[#26171C] focus:border-[#5B1B2E] focus:bg-white focus:outline-none disabled:bg-[#F6EAEB]/60"
             />
           </div>
 
@@ -341,7 +350,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div>
               <label
                 htmlFor="admin-passcode-confirm"
-                className="font-label block text-xs font-bold text-[#2D2338]"
+                className="font-label block text-xs font-bold text-[#26171C]"
               >
                 تأكيد رمز الدخول
               </label>
@@ -357,7 +366,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   setAuthError(null);
                 }}
                 placeholder="••••••"
-                className="mt-1.5 h-12 w-full rounded-2xl border border-[#EAE4DC] bg-[#FAF8F5] px-4 text-center text-base font-extrabold tracking-widest text-[#2D2338] focus:border-[#8B6BB1] focus:bg-white focus:outline-none"
+                className="mt-1.5 h-12 w-full rounded-2xl border border-[#E9DFD6] bg-[#FAF6F2] px-4 text-center text-base font-extrabold tracking-widest text-[#26171C] focus:border-[#5B1B2E] focus:bg-white focus:outline-none"
               />
             </div>
           )}
@@ -371,7 +380,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <button
             type="submit"
             disabled={isLockedOut || isSubmitting}
-            className="font-label h-12 w-full rounded-2xl bg-[#8B6BB1] text-sm font-bold text-white transition-colors hover:bg-[#74559A] disabled:cursor-not-allowed disabled:opacity-50"
+            className="font-label h-12 w-full rounded-2xl bg-[#5B1B2E] text-sm font-bold text-white transition-colors hover:bg-[#431220] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isSubmitting
               ? 'جارٍ التحقق...'
@@ -383,7 +392,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <button
             type="button"
             onClick={onBackToStore}
-            className="font-label flex h-11 w-full items-center justify-center gap-1.5 rounded-2xl border border-[#EAE4DC] text-xs font-bold text-[#6C5F7A] hover:bg-[#F4EFF8]"
+            className="font-label flex h-11 w-full items-center justify-center gap-1.5 rounded-2xl border border-[#E9DFD6] text-xs font-bold text-[#6F5B61] hover:bg-[#F6EAEB]"
           >
             <ArrowRight className="h-4 w-4" />
             <span>العودة إلى المتجر</span>
